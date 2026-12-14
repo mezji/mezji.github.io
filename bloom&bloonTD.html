@@ -1,0 +1,2882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BLOOM & BLOON TD — 2.5D Illustrated Tower Defense</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #0e141b;
+      color: #f8fafc;
+      font-family: 'Nunito', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+    .font-cartoon {
+      font-family: 'Fredoka', cursive, sans-serif;
+    }
+    .tactile-panel {
+      background: linear-gradient(180deg, rgba(24, 33, 47, 0.94) 0%, rgba(14, 20, 30, 0.96) 100%);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .cartoon-shadow {
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.42), 0 12px 24px rgba(0, 0, 0, 0.45);
+    }
+    .cartoon-btn {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    .cartoon-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+    .cartoon-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.42);
+    }
+    .cartoon-btn:disabled {
+      opacity: 0.46;
+      cursor: not-allowed;
+      filter: grayscale(0.55);
+    }
+    .tower-card {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%);
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .tower-card.selected {
+      border-color: #facc15;
+      background: linear-gradient(180deg, rgba(250, 204, 21, 0.26) 0%, rgba(161, 98, 7, 0.22) 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 0 0 2px #facc15, 0 8px 18px rgba(250, 204, 21, 0.32);
+    }
+    canvas {
+      display: block;
+      outline: none;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #0b111a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-slate-950">
+
+  <!-- ==================== TOP HUD BAR ==================== -->
+  <header class="h-14 md:h-16 px-3 md:px-5 tactile-panel border-b-2 border-amber-500/30 flex items-center justify-between gap-2 shrink-0 z-30">
+    <!-- Brand & Map Badge -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-9 h-9 md:w-10 md:h-10 rounded-2xl bg-gradient-to-br from-lime-400 via-emerald-500 to-teal-700 border-2 border-lime-200/80 flex items-center justify-center shadow-lg shrink-0">
+        <!-- Custom SVG Emblem -->
+        <svg class="w-6 h-6" viewBox="0 0 32 32" fill="none">
+          <circle cx="16" cy="16" r="11" fill="#FACC15" stroke="#854D0E" stroke-width="2"/>
+          <circle cx="16" cy="16" r="6" fill="#B45309"/>
+          <path d="M16 2L18.5 7H13.5L16 2ZM16 30L13.5 25H18.5L16 30ZM2 16L7 13.5V18.5L2 16ZM30 16L25 18.5V13.5L30 16Z" fill="#FEF08A"/>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <h1 class="font-cartoon text-base md:text-xl font-bold tracking-wide text-amber-300 drop-shadow truncate">
+          BLOOM & BLOON TD
+        </h1>
+        <p id="hud-map-label" class="hidden sm:block text-[11px] font-extrabold text-emerald-400 uppercase tracking-widest truncate">
+          Sunlit Meadow
+        </p>
+      </div>
+    </div>
+
+    <!-- Core Resource Counters & Wave Preview -->
+    <div class="flex items-center gap-2 md:gap-3">
+      <!-- Lives -->
+      <div class="px-2.5 md:px-3.5 py-1 md:py-1.5 rounded-2xl bg-rose-950/90 border-2 border-rose-500/70 flex items-center gap-1.5 shadow-inner">
+        <svg class="w-4 h-4 md:w-5 md:h-5 text-rose-400 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+        </svg>
+        <span id="hud-lives" class="font-cartoon text-sm md:text-lg font-bold text-rose-100">100</span>
+      </div>
+
+      <!-- Cash -->
+      <div class="px-2.5 md:px-3.5 py-1 md:py-1.5 rounded-2xl bg-amber-950/90 border-2 border-amber-400/80 flex items-center gap-1.5 shadow-inner">
+        <svg class="w-4 h-4 md:w-5 md:h-5 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="12" r="9" fill="#FACC15" stroke="#B45309" stroke-width="2"/>
+          <circle cx="12" cy="12" r="5" fill="#FEF08A"/>
+        </svg>
+        <span id="hud-cash" class="font-cartoon text-sm md:text-lg font-bold text-amber-300">$450</span>
+      </div>
+
+      <!-- Wave Counter + Upcoming Wave Preview Strip -->
+      <div class="px-2.5 md:px-3.5 py-1 md:py-1.5 rounded-2xl bg-sky-950/90 border-2 border-sky-400/70 flex items-center gap-2 shadow-inner">
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-extrabold text-sky-400 uppercase">Wave</span>
+          <span id="hud-wave" class="font-cartoon text-sm md:text-lg font-bold text-white">1 / 15</span>
+        </div>
+        <div id="wave-preview-strip" class="hidden xl:flex items-center gap-1 pl-2 border-l border-sky-700/80" title="Upcoming Wave Composition">
+          <!-- Populated dynamically with SVG bloon badges -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Playback & Utility Controls -->
+    <div class="flex items-center gap-1.5 md:gap-2">
+      <button id="btn-start-wave" class="cartoon-btn px-3 md:px-4 py-1.5 md:py-2 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 border-2 border-emerald-200 text-slate-950 font-cartoon font-bold text-xs md:text-sm flex items-center gap-1.5 cursor-pointer">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        <span id="btn-wave-label">START WAVE</span>
+      </button>
+
+      <button id="btn-autostart" title="Auto-Start Next Wave" class="cartoon-btn px-2.5 py-1.5 md:py-2 rounded-xl bg-slate-800 border-2 border-slate-600 text-slate-300 font-bold text-xs flex items-center gap-1 cursor-pointer">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>
+        </svg>
+        <span class="hidden lg:inline">AUTO</span>
+      </button>
+
+      <button id="btn-speed" title="Toggle Game Speed (1x / 2x)" class="cartoon-btn px-2.5 py-1.5 md:py-2 rounded-xl bg-slate-800 border-2 border-slate-600 text-amber-300 font-cartoon font-bold text-xs md:text-sm cursor-pointer">
+        1x
+      </button>
+
+      <button id="btn-pause" title="Pause Game (P)" class="cartoon-btn px-2.5 py-1.5 md:py-2 rounded-xl bg-slate-800 border-2 border-slate-600 text-white font-bold text-xs md:text-sm flex items-center justify-center cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+      </button>
+
+      <button id="btn-mute" title="Toggle Sound Effects" class="cartoon-btn px-2.5 py-1.5 md:py-2 rounded-xl bg-slate-800 border-2 border-slate-600 text-cyan-300 font-bold text-xs md:text-sm flex items-center justify-center cursor-pointer">
+        <svg id="icon-sound-on" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+        <svg id="icon-sound-off" class="w-4 h-4 hidden text-rose-400" viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN GAME WORKSPACE ==================== -->
+  <div class="flex-1 flex flex-col lg:flex-row min-h-0 w-full relative overflow-hidden">
+
+    <!-- CANVAS PLAYFIELD WRAPPER -->
+    <div id="canvas-wrapper" class="flex-1 relative min-h-0 min-w-0 bg-slate-950 flex items-center justify-center overflow-hidden">
+      <canvas id="game-canvas" class="w-full h-full cursor-crosshair"></canvas>
+
+      <!-- Placement Helper Toast -->
+      <div id="placement-banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full tactile-panel border-2 border-amber-400 text-amber-200 font-bold text-xs md:text-sm shadow-xl flex items-center gap-3 pointer-events-auto">
+        <span id="placement-text">Click valid ground to place tower</span>
+        <button id="btn-cancel-place" class="px-2.5 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold cursor-pointer">
+          Cancel (ESC)
+        </button>
+      </div>
+
+      <!-- Wave Incoming Banner -->
+      <div id="wave-toast" class="pointer-events-none opacity-0 transition-opacity duration-300 absolute top-14 left-1/2 -translate-x-1/2 z-20 px-6 py-2 rounded-2xl tactile-panel border-2 border-amber-400 text-amber-200 font-cartoon text-base md:text-xl font-bold shadow-2xl tracking-wide">
+        WAVE 1 INCOMING!
+      </div>
+
+      <!-- ==================== SELECTED TOWER INSPECTOR DRAWER ==================== -->
+      <div id="tower-inspector" class="hidden absolute bottom-3 left-3 right-3 sm:right-auto sm:w-84 z-20 rounded-3xl tactile-panel border-2 border-amber-400/90 p-3.5 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-700/80 pb-2.5 mb-2.5">
+          <div class="flex items-center gap-2.5">
+            <div id="insp-icon" class="w-11 h-11 rounded-2xl bg-slate-800/90 border-2 border-slate-600 flex items-center justify-center shadow-inner">
+              <!-- Custom SVG injected via JS -->
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 id="insp-name" class="font-cartoon text-base font-bold text-white leading-tight">Pea Shooter</h3>
+                <!-- Visual Tier Pips -->
+                <div id="insp-pips" class="flex items-center gap-1">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>
+                </div>
+              </div>
+              <p id="insp-pops" class="text-xs font-bold text-emerald-400 mt-0.5">Pops: 0</p>
+            </div>
+          </div>
+          <button id="btn-close-inspector" class="w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs flex items-center justify-center cursor-pointer">
+            ✕
+          </button>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="grid grid-cols-3 gap-1.5 text-center mb-2.5">
+          <div class="p-1.5 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">Power</div>
+            <div id="insp-dmg" class="font-cartoon text-sm font-bold text-rose-300">1</div>
+          </div>
+          <div class="p-1.5 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">Speed</div>
+            <div id="insp-spd" class="font-cartoon text-sm font-bold text-cyan-300">1.4/s</div>
+          </div>
+          <div class="p-1.5 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">Range</div>
+            <div id="insp-rng" class="font-cartoon text-sm font-bold text-lime-300">145</div>
+          </div>
+        </div>
+
+        <!-- Target Priority Selector -->
+        <div id="insp-target-row" class="flex items-center justify-between gap-2 mb-3 bg-slate-950/75 px-3 py-1.5 rounded-xl border border-slate-800">
+          <span class="text-xs font-bold text-slate-400">Targeting Priority:</span>
+          <button id="btn-cycle-target" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-cartoon text-xs font-bold tracking-wide cursor-pointer">
+            FIRST ▸
+          </button>
+        </div>
+
+        <!-- Upgrade & Sell Action Buttons -->
+        <div class="flex gap-2">
+          <button id="btn-upgrade-tower" class="cartoon-btn flex-1 py-2 px-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 border-2 border-amber-200 text-slate-950 font-cartoon font-bold text-xs flex flex-col items-center justify-center cursor-pointer">
+            <span id="insp-upg-title">UPGRADE ($110)</span>
+            <span id="insp-upg-desc" class="text-[10px] font-sans font-extrabold text-slate-950/85">+Dmg & +Range</span>
+          </button>
+
+          <button id="btn-sell-tower" class="cartoon-btn py-2 px-3 rounded-xl bg-gradient-to-b from-rose-500 to-rose-700 border-2 border-rose-300 text-white font-cartoon font-bold text-xs flex flex-col items-center justify-center cursor-pointer">
+            <span>SELL</span>
+            <span id="insp-sell-val" class="text-[10px] font-sans font-extrabold text-rose-100">+$75</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================== PAUSE OVERLAY ==================== -->
+      <div id="pause-overlay" class="hidden absolute inset-0 z-30 bg-slate-950/75 backdrop-blur-sm flex flex-col items-center justify-center p-6">
+        <div class="p-6 rounded-3xl tactile-panel border-2 border-amber-400 text-center max-w-xs w-full cartoon-shadow">
+          <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-amber-400/20 border border-amber-400 flex items-center justify-center text-amber-300">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          </div>
+          <h2 class="font-cartoon text-2xl font-bold text-white mb-4">GAME PAUSED</h2>
+          <div class="flex flex-col gap-2.5">
+            <button id="btn-resume" class="cartoon-btn w-full py-2.5 rounded-xl bg-emerald-500 border-2 border-emerald-200 text-slate-950 font-cartoon font-bold text-sm cursor-pointer">
+              RESUME BATTLE
+            </button>
+            <button id="btn-quit-menu" class="cartoon-btn w-full py-2.5 rounded-xl bg-slate-800 border-2 border-slate-600 text-slate-200 font-cartoon font-bold text-sm cursor-pointer">
+              CHANGE MAP
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TITLE / MAP SELECTION OVERLAY ==================== -->
+      <div id="title-overlay" class="absolute inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+        <div class="max-w-2xl w-full rounded-3xl tactile-panel border-2 border-lime-400/80 p-5 md:p-7 shadow-2xl text-center">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-lime-500/15 border border-lime-400/40 text-lime-300 font-extrabold text-xs uppercase tracking-widest mb-2">
+            2.5D ILLUSTRATED TOWER DEFENSE
+          </div>
+          <h2 class="font-cartoon text-3xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-lime-300 via-amber-300 to-rose-400 drop-shadow mb-2">
+            BLOOM & BLOON TD
+          </h2>
+          <p class="text-xs md:text-sm text-slate-300 max-w-lg mx-auto mb-5 font-semibold">
+            Command hand-crafted botanical & arcane defenders, evolve them through 3 visual tiers, pop multi-layered bloons, and defeat massive Dreadnought Zeppelins!
+          </p>
+
+          <!-- Map Selection Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6 text-left">
+            <!-- Map 1: Sunlit Meadow -->
+            <button data-map="meadow" class="map-select-card selected group p-4 rounded-2xl bg-emerald-950/60 border-2 border-lime-400 hover:bg-emerald-900/60 transition cursor-pointer relative overflow-hidden">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="font-cartoon text-lg font-bold text-lime-300 flex items-center gap-2">
+                  <svg class="w-5 h-5 text-lime-400" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                  Sunlit Meadow
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full bg-lime-400 text-slate-950 font-cartoon text-[10px] font-bold">NORMAL</span>
+              </div>
+              <p class="text-xs text-slate-300 leading-relaxed mb-2">
+                Rolling grass hills, beveled cobblestone paths, swaying oak trees, and crystal koi ponds.
+              </p>
+              <div class="flex items-center gap-3 text-[11px] font-bold text-emerald-300">
+                <span>15 Waves</span>
+                <span>•</span>
+                <span>Start Cash: $450</span>
+                <span>•</span>
+                <span>Lives: 100</span>
+              </div>
+            </button>
+
+            <!-- Map 2: Haunted Twilight Lawn -->
+            <button data-map="graveyard" class="map-select-card group p-4 rounded-2xl bg-indigo-950/50 border-2 border-slate-700 hover:border-purple-400 hover:bg-purple-950/40 transition cursor-pointer relative overflow-hidden">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="font-cartoon text-lg font-bold text-purple-300 flex items-center gap-2">
+                  <svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                  Twilight Graveyard
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full bg-purple-500 text-white font-cartoon text-[10px] font-bold">HARD</span>
+              </div>
+              <p class="text-xs text-slate-300 leading-relaxed mb-2">
+                Moonlit flagstones, mossy tombstones, glowing jack-o'-lantern lanterns, and drifting fireflies.
+              </p>
+              <div class="flex items-center gap-3 text-[11px] font-bold text-purple-300">
+                <span>15 Waves</span>
+                <span>•</span>
+                <span>Start Cash: $500</span>
+                <span>•</span>
+                <span>Lives: 80</span>
+              </div>
+            </button>
+          </div>
+
+          <!-- Quick Legend -->
+          <div class="grid grid-cols-3 gap-2 text-[11px] bg-slate-950/80 p-3 rounded-2xl border border-slate-800 mb-6 text-slate-300">
+            <div><strong class="text-amber-300">Keys 1–6:</strong> Select Tower</div>
+            <div><strong class="text-cyan-300">Click Tower:</strong> Upgrade / Sell</div>
+            <div><strong class="text-rose-300">Lead Armor:</strong> Use Mortar/Prism</div>
+          </div>
+
+          <button id="btn-launch-game" class="cartoon-btn w-full sm:w-auto px-10 py-3.5 rounded-2xl bg-gradient-to-b from-lime-400 to-emerald-600 border-2 border-lime-200 text-slate-950 font-cartoon text-lg font-bold tracking-wide cursor-pointer">
+            ENTER BATTLEFIELD
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================== VICTORY / GAME OVER MODAL ==================== -->
+      <div id="end-overlay" class="hidden absolute inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="max-w-md w-full rounded-3xl tactile-panel border-2 border-amber-400 p-6 text-center shadow-2xl">
+          <div id="end-badge" class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-amber-400/20 border-2 border-amber-400 flex items-center justify-center text-amber-300">
+            <svg class="w-9 h-9" viewBox="0 0 24 24" fill="currentColor"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2z"/></svg>
+          </div>
+          <h2 id="end-title" class="font-cartoon text-3xl font-bold text-amber-300 mb-1">VICTORY!</h2>
+          <p id="end-subtitle" class="text-sm text-slate-300 mb-5">All 15 waves cleared!</p>
+
+          <div class="grid grid-cols-3 gap-2 mb-6">
+            <div class="p-3 rounded-2xl bg-slate-950/90 border border-slate-800">
+              <div class="text-[10px] text-slate-400 uppercase font-bold">Total Pops</div>
+              <div id="stat-pops" class="font-cartoon text-lg font-bold text-rose-400">0</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-950/90 border border-slate-800">
+              <div class="text-[10px] text-slate-400 uppercase font-bold">Cash Earned</div>
+              <div id="stat-cash" class="font-cartoon text-lg font-bold text-amber-300">$0</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-950/90 border border-slate-800">
+              <div class="text-[10px] text-slate-400 uppercase font-bold">Towers Built</div>
+              <div id="stat-towers" class="font-cartoon text-lg font-bold text-emerald-400">0</div>
+            </div>
+          </div>
+
+          <div class="flex gap-3">
+            <button id="btn-replay" class="cartoon-btn flex-1 py-3 rounded-2xl bg-gradient-to-b from-lime-400 to-emerald-600 border-2 border-lime-200 text-slate-950 font-cartoon font-bold text-sm cursor-pointer">
+              PLAY AGAIN
+            </button>
+            <button id="btn-end-maps" class="cartoon-btn py-3 px-4 rounded-2xl bg-slate-800 border-2 border-slate-600 text-white font-cartoon font-bold text-sm cursor-pointer">
+              MAPS
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== RIGHT / BOTTOM TOWER SHOP SIDEBAR ==================== -->
+    <aside class="w-full lg:w-72 tactile-panel border-t-2 lg:border-t-0 lg:border-l-2 border-slate-800 flex flex-col shrink-0 z-20">
+      <div class="hidden lg:flex items-center justify-between px-4 py-3 border-b border-slate-800/90">
+        <span class="font-cartoon text-sm font-bold text-amber-300 tracking-wider uppercase">Defenders</span>
+        <span class="text-[11px] font-bold text-slate-400">Keys 1–6</span>
+      </div>
+
+      <!-- Tower Cards Container -->
+      <div id="tower-shop" class="flex lg:grid lg:grid-cols-2 gap-2 p-2.5 lg:p-3 overflow-x-auto lg:overflow-y-auto flex-1">
+        <!-- Populated dynamically via JS with custom SVG art -->
+      </div>
+
+      <!-- Strategy Intel Footer -->
+      <div class="hidden lg:block p-3.5 border-t border-slate-800/90 bg-slate-950/70 text-xs text-slate-300">
+        <div class="font-cartoon text-amber-300 text-xs font-bold mb-1 flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7zM9 21a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9v1z"/></svg>
+          FIELD INTEL
+        </div>
+        <p id="shop-hover-desc" class="text-[11px] text-slate-400 leading-relaxed min-h-[3.3rem]">
+          Select a defender to inspect its range and deploy it onto the lawn.
+        </p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== GAME ENGINE SCRIPT ==================== -->
+  <script>
+    /**
+     * ============================================================================
+     * 1. WEB AUDIO SYNTHESIZER (Pop, Laser, Freeze, Explosion, Sun Chime, Victory)
+     * ============================================================================
+     */
+    const AudioEngine = (() => {
+      let ctx = null;
+      let muted = false;
+
+      function getCtx() {
+        if (!ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) ctx = new AC();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function tone(freq, type, dur, vol, endFreq = null, delay = 0) {
+        if (muted) return;
+        const c = getCtx();
+        if (!c) return;
+        try {
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          const start = c.currentTime + delay;
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, start);
+          if (endFreq) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), start + dur);
+          }
+          gain.gain.setValueAtTime(vol, start);
+          gain.gain.exponentialRampToValueAtTime(0.0008, start + dur);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(start);
+          osc.stop(start + dur);
+        } catch (e) {}
+      }
+
+      return {
+        toggleMute() {
+          muted = !muted;
+          return muted;
+        },
+        isMuted: () => muted,
+        pop() {
+          const pitch = 520 + Math.random() * 180;
+          tone(pitch, 'sine', 0.065, 0.09, pitch * 1.45);
+        },
+        armorClink() {
+          tone(980, 'triangle', 0.05, 0.06, 620);
+        },
+        shoot() {
+          tone(340, 'triangle', 0.045, 0.04, 180);
+        },
+        laser() {
+          tone(920, 'sawtooth', 0.08, 0.05, 240);
+        },
+        freeze() {
+          tone(760, 'sine', 0.18, 0.06, 420);
+          tone(1120, 'triangle', 0.16, 0.04, 680, 0.03);
+        },
+        explosion() {
+          tone(135, 'sawtooth', 0.24, 0.11, 35);
+          tone(90, 'square', 0.2, 0.08, 30);
+        },
+        sunChime() {
+          tone(660, 'sine', 0.12, 0.07, 880);
+          tone(990, 'sine', 0.16, 0.06, 1320, 0.06);
+        },
+        build() {
+          tone(320, 'triangle', 0.08, 0.08, 520);
+          tone(520, 'triangle', 0.1, 0.07, 680, 0.05);
+        },
+        upgrade() {
+          tone(440, 'sine', 0.09, 0.08, 660);
+          tone(660, 'sine', 0.12, 0.08, 880, 0.07);
+          tone(880, 'sine', 0.16, 0.08, 1180, 0.14);
+        },
+        waveClear() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+            tone(f, 'triangle', 0.16, 0.08, f * 1.02, idx * 0.07);
+          });
+        },
+        lifeLost() {
+          tone(220, 'sawtooth', 0.22, 0.09, 110);
+        }
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * 2. CUSTOM HAND-CRAFTED SVG ART FOR UI CARDS & INSPECTOR
+     * ============================================================================
+     */
+    const TOWER_SVGS = {
+      pea: `<svg viewBox="0 0 40 40" class="w-8 h-8">
+        <ellipse cx="20" cy="34" rx="11" ry="4" fill="#14532D"/>
+        <path d="M12 33C10 27 14 25 20 25C26 25 30 27 28 33Z" fill="#22C55E" stroke="#14532D" stroke-width="2"/>
+        <circle cx="19" cy="17" r="10" fill="#4ADE80" stroke="#14532D" stroke-width="2"/>
+        <rect x="23" y="13" width="12" height="8" rx="4" fill="#22C55E" stroke="#14532D" stroke-width="2"/>
+        <ellipse cx="34" cy="17" rx="2.5" ry="4" fill="#052E16"/>
+        <circle cx="17" cy="14" r="2.2" fill="#0F172A"/>
+        <circle cx="17.8" cy="13.2" r="0.8" fill="#FFFFFF"/>
+      </svg>`,
+      star: `<svg viewBox="0 0 40 40" class="w-8 h-8">
+        <polygon points="20,3 24,14 36,14 26,21 30,33 20,26 10,33 14,21 4,14 16,14" fill="#FACC15" stroke="#854D0E" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="20" cy="19" r="5" fill="#FEF08A"/>
+        <circle cx="18.5" cy="18" r="1.2" fill="#713F12"/>
+        <circle cx="21.5" cy="18" r="1.2" fill="#713F12"/>
+      </svg>`,
+      frost: `<svg viewBox="0 0 40 40" class="w-8 h-8">
+        <ellipse cx="20" cy="33" rx="12" ry="4.5" fill="#0284C7" opacity="0.5"/>
+        <polygon points="20,4 28,22 24,33 16,33 12,22" fill="#7DD3FC" stroke="#0369A1" stroke-width="2" stroke-linejoin="round"/>
+        <polygon points="20,4 24,22 20,33 16,22" fill="#E0F2FE"/>
+        <circle cx="9" cy="16" r="2.5" fill="#BAE6FD"/>
+        <circle cx="31" cy="19" r="2" fill="#BAE6FD"/>
+      </svg>`,
+      bomb: `<svg viewBox="0 0 40 40" class="w-8 h-8">
+        <rect x="8" y="25" width="24" height="8" rx="4" fill="#92400E" stroke="#451A03" stroke-width="2"/>
+        <circle cx="14" cy="32" r="4" fill="#78350F" stroke="#451A03" stroke-width="2"/>
+        <circle cx="26" cy="32" r="4" fill="#78350F" stroke="#451A03" stroke-width="2"/>
+        <rect x="11" y="12" width="20" height="13" rx="5" transform="rotate(-18 20 18)" fill="#334155" stroke="#0F172A" stroke-width="2"/>
+        <circle cx="32" cy="10" r="3" fill="#FACC15"/>
+      </svg>`,
+      farm: `<svg viewBox="0 0 40 40" class="w-8 h-8">
+        <circle cx="20" cy="20" r="14" fill="#FACC15" stroke="#B45309" stroke-width="2"/>
+        <circle cx="20" cy="20" r="8" fill="#92400E" stroke="#451A03" stroke-width="1.5"/>
+        <circle cx="17.5" cy="18.5" r="1.3" fill="#FEF08A"/>
+        <circle cx="22.5" cy="18.5" r="1.3" fill="#FEF08A"/>
+        <path d="M17 22Q20 24.5 23 22" stroke="#FEF08A" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      </svg>`,
+      laser: `<svg viewBox="0 0 40 40" class="w-8 h-8">
+        <polygon points="12,35 28,35 25,20 15,20" fill="#4C1D95" stroke="#1E1B4B" stroke-width="2"/>
+        <circle cx="20" cy="13" r="8" fill="#E879F9" stroke="#701A75" stroke-width="2"/>
+        <circle cx="18" cy="11" r="3" fill="#FAE8FF"/>
+        <path d="M9 13H4M36 13H31M20 4V1" stroke="#F0ABFC" stroke-width="2" stroke-linecap="round"/>
+      </svg>`
+    };
+
+    /**
+     * ============================================================================
+     * 3. DATA DEFINITIONS: MAPS, TOWERS, ENEMIES, WAVES
+     * ============================================================================
+     */
+    const LOGICAL_W = 1000;
+    const LOGICAL_H = 620;
+
+    const MAPS = {
+      meadow: {
+        id: 'meadow',
+        name: 'Sunlit Meadow',
+        startCash: 450,
+        startLives: 100,
+        bgTop: '#4ade80',
+        bgBot: '#16a34a',
+        pathOuter: '#78350f',
+        pathBase: '#d97706',
+        pathCobble: '#f59e0b',
+        pathWidth: 56,
+        waypoints: [
+          { x: -30, y: 120 },
+          { x: 220, y: 120 },
+          { x: 260, y: 160 },
+          { x: 260, y: 440 },
+          { x: 300, y: 480 },
+          { x: 520, y: 480 },
+          { x: 560, y: 440 },
+          { x: 560, y: 180 },
+          { x: 600, y: 140 },
+          { x: 800, y: 140 },
+          { x: 840, y: 180 },
+          { x: 840, y: 450 },
+          { x: 1030, y: 450 }
+        ],
+        obstacles: [
+          { type: 'pond', x: 410, y: 310, r: 58 },
+          { type: 'pond', x: 705, y: 310, r: 46 },
+          { type: 'tree', x: 105, y: 295, r: 36 },
+          { type: 'tree', x: 115, y: 480, r: 34 },
+          { type: 'tree', x: 700, y: 540, r: 36 },
+          { type: 'rock', x: 410, y: 95, r: 24 },
+          { type: 'sign', x: 78, y: 65, r: 22 }
+        ]
+      },
+      graveyard: {
+        id: 'graveyard',
+        name: 'Twilight Graveyard',
+        startCash: 500,
+        startLives: 80,
+        bgTop: '#1e1b4b',
+        bgBot: '#0f172a',
+        pathOuter: '#090d16',
+        pathBase: '#334155',
+        pathCobble: '#475569',
+        pathWidth: 52,
+        waypoints: [
+          { x: -30, y: 95 },
+          { x: 830, y: 95 },
+          { x: 860, y: 125 },
+          { x: 860, y: 245 },
+          { x: 830, y: 275 },
+          { x: 170, y: 275 },
+          { x: 140, y: 305 },
+          { x: 140, y: 430 },
+          { x: 170, y: 460 },
+          { x: 820, y: 460 },
+          { x: 850, y: 490 },
+          { x: 850, y: 545 },
+          { x: 1030, y: 545 }
+        ],
+        obstacles: [
+          { type: 'pumpkin', x: 490, y: 185, r: 30 },
+          { type: 'pumpkin', x: 510, y: 368, r: 30 },
+          { type: 'tombstone', x: 290, y: 185, r: 28 },
+          { type: 'tombstone', x: 700, y: 368, r: 28 },
+          { type: 'deadtree', x: 320, y: 545, r: 34 },
+          { type: 'deadtree', x: 675, y: 185, r: 32 }
+        ]
+      }
+    };
+
+    const TOWER_TYPES = [
+      {
+        id: 'pea',
+        hotkey: '1',
+        name: 'Pea Shooter',
+        cost: 100,
+        range: 145,
+        damage: 1,
+        fireRate: 1.45,
+        color: '#4ade80',
+        accent: '#15803d',
+        damageType: 'sharp',
+        desc: 'Articulated botanical shooter with rapid pea pods. Evolves twin & golden gatling barrels!',
+        upgrades: [
+          { cost: 110, dmg: 2, fireRate: 1.85, range: 165, pierce: 1, desc: 'Twin Pod: 2x Dmg & Faster Fire' },
+          { cost: 240, dmg: 3, fireRate: 2.55, range: 190, pierce: 2, armorBreak: true, desc: 'Golden Gatling: Pierces Lead!' }
+        ]
+      },
+      {
+        id: 'star',
+        hotkey: '2',
+        name: 'Starfruit',
+        cost: 175,
+        range: 115,
+        damage: 1,
+        fireRate: 1.15,
+        color: '#facc15',
+        accent: '#b45309',
+        damageType: 'sharp',
+        desc: 'Spinning brass & star-core turret firing radial blade volleys. Lethal on tight bends!',
+        upgrades: [
+          { cost: 160, dmg: 2, fireRate: 1.4, range: 130, rays: 8, desc: 'Supernova: 2x Star Blade Damage' },
+          { cost: 320, dmg: 3, fireRate: 1.75, range: 148, rays: 12, armorBreak: true, desc: '12-Point Razor Ring: Pops Lead!' }
+        ]
+      },
+      {
+        id: 'frost',
+        hotkey: '3',
+        name: 'Frost Spire',
+        cost: 225,
+        range: 125,
+        damage: 1,
+        fireRate: 0.65,
+        color: '#38bdf8',
+        accent: '#0369a1',
+        damageType: 'ice',
+        desc: 'Crystalline ice spire with orbiting shards that chills & encases nearby bloons in frost.',
+        upgrades: [
+          { cost: 190, dmg: 2, fireRate: 0.85, range: 148, slowDur: 3.2, desc: 'Glacial Crown: Wider Nova & Chill' },
+          { cost: 360, dmg: 4, fireRate: 1.1, range: 172, slowDur: 4.0, desc: 'Absolute Zero: Shatters Armor!' }
+        ]
+      },
+      {
+        id: 'bomb',
+        hotkey: '4',
+        name: 'Melon Mortar',
+        cost: 300,
+        range: 165,
+        damage: 3,
+        fireRate: 0.72,
+        splash: 68,
+        color: '#fb7185',
+        accent: '#881337',
+        damageType: 'explosive',
+        desc: 'Heavy cast-iron & brass mortar launching explosive shells with shockwave splash.',
+        upgrades: [
+          { cost: 250, dmg: 5, fireRate: 0.9, range: 185, splash: 85, desc: 'Reinforced Barrel: Huge Blast AoE' },
+          { cost: 480, dmg: 9, fireRate: 1.15, range: 210, splash: 108, desc: 'Royal Dread-Mortar: Massive Dmg' }
+        ]
+      },
+      {
+        id: 'farm',
+        hotkey: '5',
+        name: 'Sun Totem',
+        cost: 350,
+        range: 95,
+        damage: 0,
+        fireRate: 0.24,
+        cashYield: 40,
+        color: '#fde047',
+        accent: '#ca8a04',
+        damageType: 'support',
+        desc: 'Radiant sunflower totem spawning golden sun orbs during waves (+$5 bonus on hover/click).',
+        upgrades: [
+          { cost: 300, cashYield: 75, fireRate: 0.28, range: 105, desc: 'Twin Sunflowers: +$75 per pulse' },
+          { cost: 550, cashYield: 130, fireRate: 0.34, range: 115, desc: 'Solar Sanctuary: +$130 per pulse' }
+        ]
+      },
+      {
+        id: 'laser',
+        hotkey: '6',
+        name: 'Arc Obelisk',
+        cost: 650,
+        range: 205,
+        damage: 4,
+        fireRate: 3.6,
+        color: '#c084fc',
+        accent: '#581c87',
+        damageType: 'energy',
+        desc: 'Levitating arcane prism firing crackling plasma beams that melt armored zeppelins.',
+        upgrades: [
+          { cost: 550, dmg: 7, fireRate: 4.5, range: 230, desc: 'Overcharged Core: 7 Dmg @ 4.5/s' },
+          { cost: 950, dmg: 14, fireRate: 5.8, range: 265, desc: 'Sun God Avatar: Pure Destruction' }
+        ]
+      }
+    ];
+
+    const ENEMY_TYPES = {
+      red: {
+        id: 'red',
+        name: 'Red Bloon',
+        hp: 2,
+        speed: 78,
+        radius: 14,
+        color: '#ef4444',
+        rim: '#7f1d1d',
+        reward: 8,
+        leakDmg: 1,
+        child: null
+      },
+      blue: {
+        id: 'blue',
+        name: 'Blue Bloon',
+        hp: 4,
+        speed: 96,
+        radius: 15,
+        color: '#3b82f6',
+        rim: '#1e3a8a',
+        reward: 10,
+        leakDmg: 2,
+        child: 'red'
+      },
+      green: {
+        id: 'green',
+        name: 'Emerald Bloon',
+        hp: 7,
+        speed: 112,
+        radius: 16,
+        color: '#10b981',
+        rim: '#064e3b',
+        reward: 14,
+        leakDmg: 3,
+        child: 'blue'
+      },
+      wisp: {
+        id: 'wisp',
+        name: 'Pink Speedster',
+        hp: 10,
+        speed: 158,
+        radius: 14.5,
+        color: '#ec4899',
+        rim: '#831843',
+        reward: 18,
+        leakDmg: 4,
+        child: 'green',
+        isWisp: true
+      },
+      lead: {
+        id: 'lead',
+        name: 'Armored Lead',
+        hp: 26,
+        speed: 62,
+        radius: 19,
+        color: '#64748b',
+        rim: '#0f172a',
+        reward: 28,
+        leakDmg: 6,
+        armored: true,
+        child: 'green'
+      },
+      boss: {
+        id: 'boss',
+        name: 'Dreadnought Zeppelin',
+        hp: 420,
+        speed: 40,
+        radius: 36,
+        color: '#6b21a8',
+        rim: '#facc15',
+        reward: 180,
+        leakDmg: 25,
+        armored: true,
+        isBoss: true,
+        child: 'lead'
+      }
+    };
+
+    const WAVES = [
+      [{ type: 'red', count: 10, interval: 0.75 }],
+      [{ type: 'red', count: 14, interval: 0.6 }, { type: 'blue', count: 4, interval: 0.8 }],
+      [{ type: 'blue', count: 12, interval: 0.65 }, { type: 'red', count: 8, interval: 0.5 }],
+      [{ type: 'green', count: 8, interval: 0.75 }, { type: 'blue', count: 10, interval: 0.55 }],
+      [{ type: 'wisp', count: 8, interval: 0.65 }, { type: 'green', count: 10, interval: 0.6 }],
+      [{ type: 'lead', count: 4, interval: 1.3 }, { type: 'blue', count: 14, interval: 0.5 }],
+      [{ type: 'green', count: 16, interval: 0.48 }, { type: 'wisp', count: 10, interval: 0.55 }],
+      [{ type: 'lead', count: 8, interval: 1.05 }, { type: 'green', count: 12, interval: 0.5 }],
+      [{ type: 'wisp', count: 18, interval: 0.42 }, { type: 'lead', count: 6, interval: 0.95 }],
+      [{ type: 'lead', count: 6, interval: 0.9 }, { type: 'boss', count: 1, interval: 2.0, hpMult: 1.0 }, { type: 'wisp', count: 10, interval: 0.5 }],
+      [{ type: 'green', count: 24, interval: 0.35 }, { type: 'lead', count: 10, interval: 0.85 }],
+      [{ type: 'wisp', count: 24, interval: 0.32 }, { type: 'lead', count: 12, interval: 0.75 }],
+      [{ type: 'lead', count: 16, interval: 0.65 }, { type: 'wisp', count: 16, interval: 0.4 }],
+      [{ type: 'green', count: 25, interval: 0.3 }, { type: 'lead', count: 16, interval: 0.6 }, { type: 'wisp', count: 20, interval: 0.32 }],
+      [{ type: 'lead', count: 14, interval: 0.65 }, { type: 'boss', count: 1, interval: 2.5, hpMult: 1.85 }, { type: 'wisp', count: 22, interval: 0.35 }, { type: 'boss', count: 1, interval: 3.0, hpMult: 1.4 }]
+    ];
+
+    /**
+     * ============================================================================
+     * 4. GAME STATE & PRECOMPUTED ENVIRONMENT DETAILS
+     * ============================================================================
+     */
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const wrapper = document.getElementById('canvas-wrapper');
+
+    let selectedMapKey = 'meadow';
+    let currentMap = MAPS.meadow;
+
+    const state = {
+      screen: 'title',
+      paused: false,
+      gameSpeed: 1,
+      autoStart: false,
+      cash: 450,
+      lives: 100,
+      waveIndex: 0,
+      waveActive: false,
+      spawnQueue: [],
+      spawnTimer: 0,
+      autoStartTimer: 0,
+      placingTowerId: null,
+      selectedTower: null,
+      mouse: { x: -100, y: -100, inside: false },
+      shakeTimer: 0,
+      shakeIntensity: 0,
+      time: 0,
+      stats: { pops: 0, cashEarned: 0, towersBuilt: 0 }
+    };
+
+    let towers = [];
+    let enemies = [];
+    let projectiles = [];
+    let shockwaves = [];
+    let particles = [];
+    let floatingTexts = [];
+    let sunOrbs = [];
+
+    // Precomputed static visual details for 60fps performance
+    let envFoliage = [];
+    let envCobbles = [];
+    let envFireflies = [];
+
+    const TARGET_MODES = ['FIRST', 'STRONG', 'LAST', 'CLOSE'];
+
+    function distToSegment(px, py, x1, y1, x2, y2) {
+      const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+      if (l2 === 0) return Math.hypot(px - x1, py - y1);
+      let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+    }
+
+    function buildMapVisuals() {
+      envFoliage = [];
+      envCobbles = [];
+      envFireflies = [];
+
+      const pts = currentMap.waypoints;
+
+      // 1. Precompute beveled cobblestones along the road
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const segLen = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+        const perpX = -Math.sin(angle);
+        const perpY = Math.cos(angle);
+        const steps = Math.floor(segLen / 22);
+
+        for (let s = 0; s < steps; s++) {
+          const t = (s + 0.5) / steps;
+          const cx = p1.x + (p2.x - p1.x) * t;
+          const cy = p1.y + (p2.y - p1.y) * t;
+          for (let row = -1; row <= 1; row++) {
+            const jitterAlong = ((s * 17 + row * 11) % 7) - 3;
+            const jitterAcross = row * 14 + (((s * 13 + row * 5) % 5) - 2);
+            envCobbles.push({
+              x: cx + Math.cos(angle) * jitterAlong + perpX * jitterAcross,
+              y: cy + Math.sin(angle) * jitterAlong + perpY * jitterAcross,
+              rx: 6 + ((s + row + 3) % 3),
+              ry: 4.5 + ((s * 2 + row + 3) % 2),
+              rot: angle + (((s + row) % 5) - 2) * 0.12,
+              shade: (s + row) % 2 === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.16)'
+            });
+          }
+        }
+      }
+
+      // 2. Precompute swaying grass tufts, wildflowers & clover off the road
+      for (let i = 0; i < 95; i++) {
+        const fx = 24 + ((i * 97) % (LOGICAL_W - 48));
+        const fy = 24 + ((i * 53 + Math.floor(i / 10) * 31) % (LOGICAL_H - 48));
+        let onPath = false;
+        for (let s = 0; s < pts.length - 1; s++) {
+          if (distToSegment(fx, fy, pts[s].x, pts[s].y, pts[s + 1].x, pts[s + 1].y) < currentMap.pathWidth * 0.65) {
+            onPath = true;
+            break;
+          }
+        }
+        if (onPath) continue;
+        envFoliage.push({
+          x: fx,
+          y: fy,
+          kind: i % 4 === 0 ? 'flower' : 'tuft',
+          color: currentMap.id === 'meadow'
+            ? ['#fef08a', '#f472b6', '#ffffff', '#93c5fd'][i % 4]
+            : ['#a855f7', '#fb923c', '#38bdf8', '#c084fc'][i % 4],
+          phase: i * 0.7,
+          scale: 0.8 + (i % 4) * 0.12
+        });
+      }
+
+      // 3. Ambient Floating Motes / Fireflies
+      for (let i = 0; i < 28; i++) {
+        envFireflies.push({
+          x: Math.random() * LOGICAL_W,
+          y: Math.random() * LOGICAL_H,
+          r: 1.5 + Math.random() * 2,
+          speedX: (Math.random() - 0.5) * 18,
+          speedY: -6 - Math.random() * 12,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function isValidPlacement(x, y) {
+      const margin = 28;
+      if (x < margin || x > LOGICAL_W - margin || y < margin || y > LOGICAL_H - margin) return false;
+
+      const pts = currentMap.waypoints;
+      const minClearance = currentMap.pathWidth * 0.5 + 22;
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (distToSegment(x, y, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y) < minClearance) {
+          return false;
+        }
+      }
+
+      for (const obs of currentMap.obstacles) {
+        if (Math.hypot(x - obs.x, y - obs.y) < obs.r + 22) return false;
+      }
+
+      for (const t of towers) {
+        if (Math.hypot(x - t.x, y - t.y) < 42) return false;
+      }
+
+      return true;
+    }
+
+    function triggerShake(intensity = 6, duration = 0.25) {
+      state.shakeIntensity = Math.max(state.shakeIntensity, intensity);
+      state.shakeTimer = Math.max(state.shakeTimer, duration);
+    }
+
+    function addFloatingText(x, y, text, color = '#fde047', size = 14) {
+      floatingTexts.push({ x, y, text, color, size, life: 0.95, vy: -38 });
+    }
+
+    function spawnShockwave(x, y, maxR, color) {
+      shockwaves.push({ x, y, r: 6, maxR, color, life: 0.28, maxLife: 0.28 });
+    }
+
+    function spawnBurst(x, y, color, count = 8, speed = 130, confetti = false) {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.45;
+        const spd = speed * (0.45 + Math.random() * 0.75);
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: 2.5 + Math.random() * 3.2,
+          color,
+          confetti,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 14,
+          life: 0.36 + Math.random() * 0.24
+        });
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 5. HUD, WAVE PREVIEW STRIP & SHOP UI SYNCHRONIZATION
+     * ============================================================================
+     */
+    const hudLives = document.getElementById('hud-lives');
+    const hudCash = document.getElementById('hud-cash');
+    const hudWave = document.getElementById('hud-wave');
+    const hudMapLabel = document.getElementById('hud-map-label');
+    const wavePreviewStrip = document.getElementById('wave-preview-strip');
+    const btnStartWave = document.getElementById('btn-start-wave');
+    const btnWaveLabel = document.getElementById('btn-wave-label');
+    const towerShopEl = document.getElementById('tower-shop');
+    const shopHoverDesc = document.getElementById('shop-hover-desc');
+    const placementBanner = document.getElementById('placement-banner');
+    const placementText = document.getElementById('placement-text');
+    const inspectorEl = document.getElementById('tower-inspector');
+
+    function renderWavePreview() {
+      const idx = Math.min(state.waveIndex, WAVES.length - 1);
+      const groups = WAVES[idx] || [];
+      const seen = new Set();
+      const uniqueTypes = [];
+      for (const g of groups) {
+        if (!seen.has(g.type)) {
+          seen.add(g.type);
+          uniqueTypes.push(ENEMY_TYPES[g.type]);
+        }
+      }
+      wavePreviewStrip.innerHTML = uniqueTypes.map(en => `
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-900/90 border border-slate-700 text-[10px] font-bold text-slate-200" title="${en.name}">
+          <span class="w-2.5 h-2.5 rounded-full inline-block border border-white/40" style="background:${en.color}"></span>
+          ${en.isBoss ? 'BOSS' : en.armored ? 'ARMOR' : ''}
+        </span>
+      `).join('');
+    }
+
+    function updateHUD() {
+      hudLives.textContent = Math.max(0, state.lives);
+      hudCash.textContent = `$${Math.floor(state.cash)}`;
+      hudWave.textContent = `${Math.min(state.waveIndex + 1, WAVES.length)} / ${WAVES.length}`;
+      renderWavePreview();
+
+      if (state.waveActive) {
+        btnStartWave.disabled = true;
+        btnWaveLabel.textContent = 'IN PROGRESS';
+      } else {
+        btnStartWave.disabled = false;
+        btnWaveLabel.textContent = state.waveIndex === 0 ? 'START WAVE 1' : `WAVE ${state.waveIndex + 1}`;
+      }
+
+      document.querySelectorAll('.tower-card').forEach(card => {
+        const tId = card.dataset.towerId;
+        const def = TOWER_TYPES.find(t => t.id === tId);
+        const affordable = state.cash >= def.cost;
+        card.classList.toggle('opacity-50', !affordable);
+        card.classList.toggle('selected', state.placingTowerId === tId);
+      });
+
+      if (state.selectedTower) {
+        refreshInspector();
+      }
+    }
+
+    function renderShop() {
+      towerShopEl.innerHTML = TOWER_TYPES.map(t => `
+        <button data-tower-id="${t.id}" class="tower-card shrink-0 w-28 lg:w-auto p-2.5 rounded-2xl border-2 border-slate-700/90 flex flex-col items-center text-center transition cursor-pointer relative">
+          <span class="absolute top-1.5 left-2 px-1.5 py-0.2 rounded bg-slate-950/90 text-[10px] font-extrabold text-slate-400 border border-slate-700">${t.hotkey}</span>
+          <div class="w-12 h-12 rounded-2xl flex items-center justify-center mb-1 shadow-inner" style="background: radial-gradient(circle at 30% 30%, ${t.color}38, ${t.accent}22); border: 2px solid ${t.color}88;">
+            ${TOWER_SVGS[t.id]}
+          </div>
+          <div class="font-cartoon text-xs font-bold text-white truncate w-full">${t.name}</div>
+          <div class="font-cartoon text-xs font-bold text-amber-300 mt-0.5">$${t.cost}</div>
+        </button>
+      `).join('');
+
+      document.querySelectorAll('.tower-card').forEach(card => {
+        const tId = card.dataset.towerId;
+        const def = TOWER_TYPES.find(t => t.id === tId);
+
+        card.addEventListener('mouseenter', () => {
+          shopHoverDesc.textContent = `${def.name} ($${def.cost}): ${def.desc}`;
+        });
+
+        card.addEventListener('click', () => {
+          selectTowerToPlace(tId);
+        });
+      });
+    }
+
+    function selectTowerToPlace(towerId) {
+      const def = TOWER_TYPES.find(t => t.id === towerId);
+      if (!def) return;
+      if (state.cash < def.cost) {
+        AudioEngine.armorClink();
+        addFloatingText(LOGICAL_W / 2, LOGICAL_H - 60, `Need $${def.cost} for ${def.name}!`, '#fb7185', 16);
+        return;
+      }
+      if (state.placingTowerId === towerId) {
+        cancelPlacement();
+        return;
+      }
+      state.placingTowerId = towerId;
+      state.selectedTower = null;
+      inspectorEl.classList.add('hidden');
+      placementText.textContent = `Placing ${def.name} ($${def.cost}) — Click valid lawn`;
+      placementBanner.classList.remove('hidden');
+      shopHoverDesc.textContent = `${def.name} ($${def.cost}): ${def.desc}`;
+      AudioEngine.shoot();
+      updateHUD();
+    }
+
+    function cancelPlacement() {
+      state.placingTowerId = null;
+      placementBanner.classList.add('hidden');
+      updateHUD();
+    }
+
+    function openInspector(tower) {
+      state.selectedTower = tower;
+      state.placingTowerId = null;
+      placementBanner.classList.add('hidden');
+      inspectorEl.classList.remove('hidden');
+      refreshInspector();
+      updateHUD();
+    }
+
+    function closeInspector() {
+      state.selectedTower = null;
+      inspectorEl.classList.add('hidden');
+    }
+
+    function refreshInspector() {
+      const t = state.selectedTower;
+      if (!t) return;
+      const def = t.def;
+
+      document.getElementById('insp-icon').innerHTML = TOWER_SVGS[t.id];
+      document.getElementById('insp-name').textContent = def.name;
+      document.getElementById('insp-pops').textContent = t.id === 'farm' ? `Cash Generated: $${t.pops}` : `Pops: ${t.pops}`;
+
+      // Tier Pips
+      const pipsEl = document.getElementById('insp-pips');
+      pipsEl.innerHTML = [1, 2, 3].map(lvl => `
+        <span class="w-2.5 h-2.5 rounded-full ${t.tier >= lvl ? 'bg-amber-400 shadow-[0_0_6px_#facc15]' : 'bg-slate-700'}"></span>
+      `).join('');
+
+      document.getElementById('insp-dmg').textContent = t.id === 'farm' ? `+$${t.cashYield}` : t.damage;
+      document.getElementById('insp-spd').textContent = t.id === 'farm' ? `${Math.round(1 / t.fireRate)}s` : `${t.fireRate.toFixed(1)}/s`;
+      document.getElementById('insp-rng').textContent = Math.round(t.range);
+
+      const targetRow = document.getElementById('insp-target-row');
+      if (t.id === 'farm' || t.id === 'star' || t.id === 'frost') {
+        targetRow.classList.add('hidden');
+      } else {
+        targetRow.classList.remove('hidden');
+        document.getElementById('btn-cycle-target').textContent = `${TARGET_MODES[t.targetMode]} ▸`;
+      }
+
+      const upgBtn = document.getElementById('btn-upgrade-tower');
+      const upgTitle = document.getElementById('insp-upg-title');
+      const upgDesc = document.getElementById('insp-upg-desc');
+
+      if (t.tier >= 3) {
+        upgBtn.disabled = true;
+        upgTitle.textContent = 'MAX TIER (3)';
+        upgDesc.textContent = 'Fully Evolved!';
+      } else {
+        const nextUpg = def.upgrades[t.tier - 1];
+        upgBtn.disabled = state.cash < nextUpg.cost;
+        upgTitle.textContent = `UPGRADE ($${nextUpg.cost})`;
+        upgDesc.textContent = nextUpg.desc;
+      }
+
+      const sellValue = Math.floor(t.totalInvested * 0.75);
+      document.getElementById('insp-sell-val').textContent = `+$${sellValue}`;
+    }
+
+    /**
+     * ============================================================================
+     * 6. ENTITY CREATION & COMBAT MECHANICS
+     * ============================================================================
+     */
+    function createTower(towerId, x, y) {
+      const def = TOWER_TYPES.find(t => t.id === towerId);
+      const tower = {
+        id: def.id,
+        def,
+        x,
+        y,
+        tier: 1,
+        angle: 0,
+        cooldown: 0,
+        range: def.range,
+        damage: def.damage,
+        fireRate: def.fireRate,
+        splash: def.splash || 0,
+        pierce: 1,
+        rays: 8,
+        slowDur: 2.5,
+        cashYield: def.cashYield || 0,
+        armorBreak: def.damageType === 'explosive' || def.damageType === 'energy' || def.damageType === 'ice',
+        targetMode: 0,
+        totalInvested: def.cost,
+        pops: 0,
+        recoil: 0,
+        muzzleFlash: 0,
+        pulseAnim: 0,
+        spinAngle: Math.random() * Math.PI * 2,
+        laserBeam: null
+      };
+      towers.push(tower);
+      state.cash -= def.cost;
+      state.stats.towersBuilt++;
+      AudioEngine.build();
+      spawnShockwave(x, y, 42, def.color);
+      spawnBurst(x, y, def.color, 12, 110);
+      openInspector(tower);
+    }
+
+    function upgradeSelectedTower() {
+      const t = state.selectedTower;
+      if (!t || t.tier >= 3) return;
+      const upg = t.def.upgrades[t.tier - 1];
+      if (state.cash < upg.cost) return;
+
+      state.cash -= upg.cost;
+      t.totalInvested += upg.cost;
+      t.tier++;
+
+      if (upg.dmg !== undefined) t.damage = upg.dmg;
+      if (upg.fireRate !== undefined) t.fireRate = upg.fireRate;
+      if (upg.range !== undefined) t.range = upg.range;
+      if (upg.splash !== undefined) t.splash = upg.splash;
+      if (upg.pierce !== undefined) t.pierce = upg.pierce;
+      if (upg.rays !== undefined) t.rays = upg.rays;
+      if (upg.slowDur !== undefined) t.slowDur = upg.slowDur;
+      if (upg.cashYield !== undefined) t.cashYield = upg.cashYield;
+      if (upg.armorBreak) t.armorBreak = true;
+
+      t.pulseAnim = 1.0;
+      AudioEngine.upgrade();
+      spawnShockwave(t.x, t.y, 55, '#facc15');
+      spawnBurst(t.x, t.y, '#facc15', 16, 140, true);
+      addFloatingText(t.x, t.y - 26, `TIER ${t.tier} EVOLVED!`, '#facc15', 16);
+      updateHUD();
+    }
+
+    function sellSelectedTower() {
+      const t = state.selectedTower;
+      if (!t) return;
+      const refund = Math.floor(t.totalInvested * 0.75);
+      state.cash += refund;
+      towers = towers.filter(item => item !== t);
+      AudioEngine.sunChime();
+      spawnBurst(t.x, t.y, '#fb7185', 10, 100);
+      addFloatingText(t.x, t.y - 16, `+$${refund}`, '#4ade80', 16);
+      closeInspector();
+      updateHUD();
+    }
+
+    function spawnEnemy(typeKey, wpIndex = 0, x = null, y = null, hpMult = 1) {
+      const def = ENEMY_TYPES[typeKey];
+      const startPt = currentMap.waypoints[0];
+      const maxHp = Math.round(def.hp * hpMult);
+      enemies.push({
+        typeKey,
+        def,
+        x: x !== null ? x : startPt.x,
+        y: y !== null ? y : startPt.y,
+        wpIndex,
+        progress: wpIndex * 1000,
+        hp: maxHp,
+        maxHp,
+        speed: def.speed,
+        radius: def.radius,
+        slowTimer: 0,
+        hitFlash: 0,
+        wobblePhase: Math.random() * Math.PI * 2,
+        spawnedMinions: false
+      });
+    }
+
+    function damageEnemy(enemy, amount, sourceTower, damageType) {
+      if (enemy.hp <= 0) return;
+
+      if (enemy.def.armored && damageType === 'sharp' && (!sourceTower || !sourceTower.armorBreak)) {
+        AudioEngine.armorClink();
+        spawnBurst(enemy.x, enemy.y, '#e2e8f0', 4, 75);
+        if (Math.random() < 0.35) {
+          addFloatingText(enemy.x, enemy.y - 16, 'ARMOR!', '#cbd5e1', 11);
+        }
+        return;
+      }
+
+      enemy.hp -= amount;
+      enemy.hitFlash = 0.09;
+      if (sourceTower) sourceTower.pops += Math.min(amount, enemy.maxHp);
+
+      if (enemy.def.isBoss && !enemy.spawnedMinions && enemy.hp <= enemy.maxHp * 0.5 && enemy.hp > 0) {
+        enemy.spawnedMinions = true;
+        spawnShockwave(enemy.x, enemy.y, 90, '#f472b6');
+        addFloatingText(enemy.x, enemy.y - 42, 'ESCORT DEPLOYED!', '#f472b6', 15);
+        for (let i = 0; i < 4; i++) {
+          spawnEnemy('wisp', enemy.wpIndex, enemy.x + (Math.random() - 0.5) * 26, enemy.y + (Math.random() - 0.5) * 26);
+        }
+      }
+
+      if (enemy.hp <= 0) {
+        state.stats.pops++;
+        state.cash += enemy.def.reward;
+        state.stats.cashEarned += enemy.def.reward;
+
+        if (enemy.def.isBoss) {
+          AudioEngine.explosion();
+          triggerShake(13, 0.48);
+          spawnShockwave(enemy.x, enemy.y, 135, '#facc15');
+          spawnBurst(enemy.x, enemy.y, '#facc15', 26, 220, true);
+          spawnBurst(enemy.x, enemy.y, '#c084fc', 24, 180, true);
+          addFloatingText(enemy.x, enemy.y - 28, `ZEPPELIN POPPED! +$${enemy.def.reward}`, '#facc15', 18);
+        } else {
+          AudioEngine.pop();
+          spawnShockwave(enemy.x, enemy.y, enemy.radius * 2.1, enemy.def.color);
+          spawnBurst(enemy.x, enemy.y, enemy.def.color, 10, 125, true);
+          addFloatingText(enemy.x, enemy.y - 14, `+$${enemy.def.reward}`, '#fde047', 12);
+        }
+
+        if (enemy.def.child) {
+          const splitCount = enemy.def.isBoss ? 3 : 2;
+          for (let s = 0; s < splitCount; s++) {
+            const offset = (s - (splitCount - 1) / 2) * 11;
+            spawnEnemy(enemy.def.child, enemy.wpIndex, enemy.x + offset, enemy.y + offset);
+          }
+        }
+        updateHUD();
+      }
+    }
+
+    function acquireTarget(tower) {
+      let best = null;
+      let bestScore = tower.targetMode === 2 ? Infinity : -Infinity;
+
+      for (const e of enemies) {
+        if (e.hp <= 0) continue;
+        const d = Math.hypot(e.x - tower.x, e.y - tower.y);
+        if (d > tower.range + e.radius) continue;
+
+        if (tower.targetMode === 0) {
+          if (e.progress > bestScore) { bestScore = e.progress; best = e; }
+        } else if (tower.targetMode === 1) {
+          if (e.maxHp > bestScore) { bestScore = e.maxHp; best = e; }
+        } else if (tower.targetMode === 2) {
+          if (e.progress < bestScore) { bestScore = e.progress; best = e; }
+        } else if (tower.targetMode === 3) {
+          const inv = -d;
+          if (inv > bestScore) { bestScore = inv; best = e; }
+        }
+      }
+      return best;
+    }
+
+    /**
+     * ============================================================================
+     * 7. WAVE MANAGEMENT & SIMULATION UPDATE
+     * ============================================================================
+     */
+    function showWaveToast(text) {
+      const toast = document.getElementById('wave-toast');
+      toast.textContent = text;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => toast.classList.add('opacity-0'), 1800);
+    }
+
+    function startNextWave() {
+      if (state.waveActive || state.waveIndex >= WAVES.length) return;
+      const waveDef = WAVES[state.waveIndex];
+      state.spawnQueue = [];
+      for (const group of waveDef) {
+        for (let i = 0; i < group.count; i++) {
+          state.spawnQueue.push({
+            type: group.type,
+            delay: i === 0 ? 0.2 : group.interval,
+            hpMult: group.hpMult || 1
+          });
+        }
+      }
+      state.waveActive = true;
+      state.spawnTimer = 0.1;
+      const isBossWave = state.waveIndex === 9 || state.waveIndex === 14;
+      showWaveToast(isBossWave ? `BOSS WAVE ${state.waveIndex + 1} INCOMING!` : `WAVE ${state.waveIndex + 1} INCOMING!`);
+      AudioEngine.shoot();
+      updateHUD();
+    }
+
+    function updateSimulation(dt) {
+      state.time += dt;
+      if (state.screen !== 'playing' || state.paused) return;
+      const simDt = dt * state.gameSpeed;
+
+      // Ambient Fireflies drift
+      for (const ff of envFireflies) {
+        ff.x += ff.speedX * simDt;
+        ff.y += ff.speedY * simDt;
+        if (ff.y < -10) { ff.y = LOGICAL_H + 10; ff.x = Math.random() * LOGICAL_W; }
+        if (ff.x < -10) ff.x = LOGICAL_W + 10;
+        if (ff.x > LOGICAL_W + 10) ff.x = -10;
+      }
+
+      if (state.shakeTimer > 0) {
+        state.shakeTimer -= dt;
+        if (state.shakeTimer <= 0) state.shakeIntensity = 0;
+      }
+
+      if (!state.waveActive && state.autoStart && state.waveIndex < WAVES.length) {
+        state.autoStartTimer -= simDt;
+        if (state.autoStartTimer <= 0) {
+          startNextWave();
+        }
+      }
+
+      if (state.waveActive && state.spawnQueue.length > 0) {
+        state.spawnTimer -= simDt;
+        if (state.spawnTimer <= 0) {
+          const next = state.spawnQueue.shift();
+          spawnEnemy(next.type, 0, null, null, next.hpMult);
+          if (state.spawnQueue.length > 0) {
+            state.spawnTimer = state.spawnQueue[0].delay;
+          }
+        }
+      }
+
+      // Update Enemies
+      const wps = currentMap.waypoints;
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        if (e.hp <= 0) {
+          enemies.splice(i, 1);
+          continue;
+        }
+
+        if (e.hitFlash > 0) e.hitFlash -= simDt;
+        if (e.slowTimer > 0) e.slowTimer -= simDt;
+        e.wobblePhase += simDt * (e.slowTimer > 0 ? 4.5 : 9.0);
+
+        const targetWp = wps[e.wpIndex + 1];
+        if (!targetWp) {
+          state.lives -= e.def.leakDmg;
+          AudioEngine.lifeLost();
+          triggerShake(7, 0.25);
+          addFloatingText(LOGICAL_W - 45, e.y, `-${e.def.leakDmg} LIVES`, '#fb7185', 16);
+          enemies.splice(i, 1);
+          updateHUD();
+
+          if (state.lives <= 0) {
+            endGame(false);
+            return;
+          }
+          continue;
+        }
+
+        const dx = targetWp.x - e.x;
+        const dy = targetWp.y - e.y;
+        const dist = Math.hypot(dx, dy);
+        const effSpeed = e.slowTimer > 0 ? e.speed * 0.5 : e.speed;
+        const step = effSpeed * simDt;
+
+        if (dist <= step) {
+          e.x = targetWp.x;
+          e.y = targetWp.y;
+          e.wpIndex++;
+          e.progress += dist;
+        } else {
+          e.x += (dx / dist) * step;
+          e.y += (dy / dist) * step;
+          e.progress += step;
+        }
+      }
+
+      // Check Wave Completion
+      if (state.waveActive && state.spawnQueue.length === 0 && enemies.length === 0) {
+        state.waveActive = false;
+        const waveBonus = 60 + (state.waveIndex + 1) * 15;
+        state.cash += waveBonus;
+        state.stats.cashEarned += waveBonus;
+        AudioEngine.waveClear();
+        addFloatingText(LOGICAL_W / 2, 72, `WAVE CLEAR! +$${waveBonus} BONUS`, '#4ade80', 18);
+
+        state.waveIndex++;
+        if (state.waveIndex >= WAVES.length) {
+          endGame(true);
+          return;
+        }
+        state.autoStartTimer = 2.2;
+        updateHUD();
+      }
+
+      // Update Towers & Animations
+      for (const t of towers) {
+        if (t.pulseAnim > 0) t.pulseAnim = Math.max(0, t.pulseAnim - simDt * 2.5);
+        if (t.recoil > 0) t.recoil = Math.max(0, t.recoil - simDt * 5.0);
+        if (t.muzzleFlash > 0) t.muzzleFlash = Math.max(0, t.muzzleFlash - simDt * 12.0);
+        if (t.laserBeam && t.laserBeam.life > 0) t.laserBeam.life -= simDt;
+        t.spinAngle += simDt * (t.id === 'star' ? 1.8 : 1.2);
+
+        t.cooldown -= simDt;
+        if (t.cooldown > 0) continue;
+
+        if (t.id === 'farm') {
+          if (state.waveActive) {
+            t.cooldown = 1 / t.fireRate;
+            t.pulseAnim = 1.0;
+            spawnShockwave(t.x, t.y, 48, '#fde047');
+            sunOrbs.push({
+              x: t.x + (Math.random() - 0.5) * 34,
+              y: t.y - 12,
+              targetY: t.y + 18 + Math.random() * 14,
+              value: t.cashYield,
+              life: 5.5,
+              tower: t
+            });
+          }
+          continue;
+        }
+
+        if (t.id === 'frost') {
+          const inRange = enemies.filter(e => e.hp > 0 && Math.hypot(e.x - t.x, e.y - t.y) <= t.range + e.radius);
+          if (inRange.length > 0) {
+            t.cooldown = 1 / t.fireRate;
+            t.pulseAnim = 1.0;
+            AudioEngine.freeze();
+            for (const e of inRange) {
+              e.slowTimer = Math.max(e.slowTimer, t.slowDur);
+              damageEnemy(e, t.damage, t, 'ice');
+              spawnBurst(e.x, e.y, '#7dd3fc', 5, 70);
+            }
+          }
+          continue;
+        }
+
+        if (t.id === 'star') {
+          const hasTarget = enemies.some(e => e.hp > 0 && Math.hypot(e.x - t.x, e.y - t.y) <= t.range + e.radius);
+          if (hasTarget) {
+            t.cooldown = 1 / t.fireRate;
+            t.pulseAnim = 0.85;
+            t.recoil = 0.8;
+            AudioEngine.shoot();
+            const count = t.rays;
+            for (let r = 0; r < count; r++) {
+              const ang = (Math.PI * 2 * r) / count + t.spinAngle;
+              projectiles.push({
+                x: t.x,
+                y: t.y,
+                vx: Math.cos(ang) * 440,
+                vy: Math.sin(ang) * 440,
+                damage: t.damage,
+                pierce: 1,
+                hitSet: new Set(),
+                maxDist: t.range + 15,
+                traveled: 0,
+                color: '#facc15',
+                radius: 5,
+                type: 'star',
+                trail: [],
+                source: t
+              });
+            }
+          }
+          continue;
+        }
+
+        const target = acquireTarget(t);
+        if (!target) continue;
+
+        t.angle = Math.atan2(target.y - t.y, target.x - t.x);
+        t.cooldown = 1 / t.fireRate;
+        t.pulseAnim = 0.7;
+        t.recoil = 1.0;
+        t.muzzleFlash = 1.0;
+
+        if (t.id === 'laser') {
+          AudioEngine.laser();
+          t.laserBeam = { x1: t.x, y1: t.y - 6, x2: target.x, y2: target.y, life: 0.12 };
+          damageEnemy(target, t.damage, t, 'energy');
+          spawnBurst(target.x, target.y, '#e879f9', 5, 95);
+        } else if (t.id === 'bomb') {
+          AudioEngine.shoot();
+          projectiles.push({
+            x: t.x + Math.cos(t.angle) * 16,
+            y: t.y + Math.sin(t.angle) * 16,
+            vx: Math.cos(t.angle) * 380,
+            vy: Math.sin(t.angle) * 380,
+            damage: t.damage,
+            splash: t.splash,
+            pierce: 1,
+            hitSet: new Set(),
+            maxDist: t.range + 40,
+            traveled: 0,
+            color: '#fb7185',
+            radius: 8,
+            type: 'bomb',
+            trail: [],
+            source: t
+          });
+        } else {
+          AudioEngine.shoot();
+          projectiles.push({
+            x: t.x + Math.cos(t.angle) * 16,
+            y: t.y + Math.sin(t.angle) * 16,
+            vx: Math.cos(t.angle) * 530,
+            vy: Math.sin(t.angle) * 530,
+            damage: t.damage,
+            pierce: t.pierce,
+            hitSet: new Set(),
+            maxDist: t.range + 35,
+            traveled: 0,
+            color: t.tier === 3 ? '#facc15' : '#4ade80',
+            radius: 5.5,
+            type: 'pea',
+            trail: [],
+            source: t
+          });
+        }
+      }
+
+      // Update Projectiles & Trail Ribbons
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.trail.push({ x: p.x, y: p.y });
+        if (p.trail.length > 6) p.trail.shift();
+
+        const stepX = p.vx * simDt;
+        const stepY = p.vy * simDt;
+        p.x += stepX;
+        p.y += stepY;
+        p.traveled += Math.hypot(stepX, stepY);
+
+        if (p.traveled >= p.maxDist || p.x < -40 || p.x > LOGICAL_W + 40 || p.y < -40 || p.y > LOGICAL_H + 40) {
+          projectiles.splice(i, 1);
+          continue;
+        }
+
+        let consumed = false;
+        for (const e of enemies) {
+          if (e.hp <= 0 || p.hitSet.has(e)) continue;
+          if (Math.hypot(e.x - p.x, e.y - p.y) <= e.radius + p.radius) {
+            p.hitSet.add(e);
+
+            if (p.type === 'bomb') {
+              AudioEngine.explosion();
+              triggerShake(4, 0.14);
+              spawnShockwave(p.x, p.y, p.splash, '#fb7185');
+              spawnBurst(p.x, p.y, '#fb7185', 14, 155, true);
+              spawnBurst(p.x, p.y, '#facc15', 9, 105);
+              for (const other of enemies) {
+                if (other.hp > 0 && Math.hypot(other.x - p.x, other.y - p.y) <= p.splash + other.radius) {
+                  damageEnemy(other, p.damage, p.source, 'explosive');
+                }
+              }
+              consumed = true;
+              break;
+            } else {
+              damageEnemy(e, p.damage, p.source, 'sharp');
+              p.pierce--;
+              if (p.pierce <= 0) {
+                consumed = true;
+                break;
+              }
+            }
+          }
+        }
+
+        if (consumed) {
+          projectiles.splice(i, 1);
+        }
+      }
+
+      // Update Sun Orbs
+      for (let i = sunOrbs.length - 1; i >= 0; i--) {
+        const s = sunOrbs[i];
+        if (s.y < s.targetY) s.y += 45 * simDt;
+        s.life -= simDt;
+
+        const hovered = Math.hypot(state.mouse.x - s.x, state.mouse.y - s.y) < 30;
+        if (hovered || s.life <= 0) {
+          const bonus = hovered ? 5 : 0;
+          const total = s.value + bonus;
+          state.cash += total;
+          state.stats.cashEarned += total;
+          if (s.tower) s.tower.pops += total;
+          AudioEngine.sunChime();
+          spawnBurst(s.x, s.y, '#fde047', 8, 80);
+          addFloatingText(s.x, s.y - 10, hovered ? `+$${total} (BONUS!)` : `+$${total}`, '#fde047', 14);
+          sunOrbs.splice(i, 1);
+          updateHUD();
+        }
+      }
+
+      // Update Shockwaves, Particles & Floating Texts
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.life -= simDt;
+        sw.r = sw.maxR * (1 - sw.life / sw.maxLife);
+        if (sw.life <= 0) shockwaves.splice(i, 1);
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * simDt;
+        pt.y += pt.vy * simDt;
+        pt.vx *= 0.91;
+        pt.vy *= 0.91;
+        pt.rot += pt.vrot * simDt;
+        pt.life -= simDt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * simDt;
+        ft.life -= simDt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 8. HIGH-CRAFT 2.5D ILLUSTRATED RENDERER
+     * ============================================================================
+     */
+    function drawTower25D(t) {
+      ctx.save();
+      ctx.translate(t.x, t.y);
+
+      const breathe = Math.sin(state.time * 3.2 + t.x * 0.05) * 0.035;
+      const scaleX = 1 + t.pulseAnim * 0.14 - breathe * 0.5;
+      const scaleY = 1 - t.pulseAnim * 0.1 + breathe;
+
+      // Ground Ambient Occlusion Contact Shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(0, 12, 23, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Frost Aura Ground Mist
+      if (t.id === 'frost') {
+        const mistGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, t.range);
+        mistGrad.addColorStop(0, 'rgba(125, 211, 252, 0.18)');
+        mistGrad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+        ctx.fillStyle = mistGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, t.range, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (t.pulseAnim > 0) {
+          ctx.strokeStyle = `rgba(186, 230, 253, ${t.pulseAnim})`;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(0, 0, t.range * (1.08 - t.pulseAnim * 0.25), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      ctx.scale(scaleX, scaleY);
+
+      // Tier Pedestal Ring (2.5D Extruded Base)
+      const baseTop = t.tier === 3 ? '#facc15' : t.tier === 2 ? '#e2e8f0' : '#475569';
+      const baseSide = t.tier === 3 ? '#854d0e' : t.tier === 2 ? '#64748b' : '#1e293b';
+
+      // Extruded base rim
+      ctx.fillStyle = baseSide;
+      ctx.beginPath();
+      ctx.ellipse(0, 5, 21, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = baseTop;
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 21, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#0f172a';
+      ctx.stroke();
+
+      // TOWER-SPECIFIC 2.5D ILLUSTRATED ART
+      if (t.id === 'pea') {
+        // Leafy Collar
+        ctx.fillStyle = '#16a34a';
+        for (let l = 0; l < 5; l++) {
+          const la = (Math.PI * 2 * l) / 5 + 0.3;
+          ctx.beginPath();
+          ctx.ellipse(Math.cos(la) * 12, Math.sin(la) * 8 + 2, 7, 4, la, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.rotate(t.angle);
+        const kick = -t.recoil * 5;
+        ctx.translate(kick, 0);
+
+        // Articulated Barrel(s)
+        ctx.fillStyle = t.tier === 3 ? '#facc15' : '#22c55e';
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 2;
+        if (t.tier >= 2) {
+          ctx.beginPath(); ctx.roundRect(6, -9, 18, 7, 3); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.roundRect(6, 2, 18, 7, 3); ctx.fill(); ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.roundRect(6, -5, 18, 10, 4); ctx.fill(); ctx.stroke();
+        }
+
+        // Muzzle Flash
+        if (t.muzzleFlash > 0) {
+          ctx.fillStyle = `rgba(254, 240, 138, ${t.muzzleFlash})`;
+          ctx.beginPath();
+          ctx.arc(27, 0, 7 * t.muzzleFlash, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Botanical Head with Rim Highlight
+        const headGrad = ctx.createRadialGradient(-3, -4, 2, 0, 0, 15);
+        headGrad.addColorStop(0, '#bbf7d0');
+        headGrad.addColorStop(0.5, '#4ade80');
+        headGrad.addColorStop(1, '#15803d');
+        ctx.fillStyle = headGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#14532d';
+        ctx.stroke();
+
+        // Tier 3 Golden Leaf Crown
+        if (t.tier === 3) {
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(-4, 0, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Expressive Eyes
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(5, -5, 2.3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(5, 5, 2.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(5.8, -5.6, 0.9, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(5.8, 4.4, 0.9, 0, Math.PI * 2); ctx.fill();
+
+      } else if (t.id === 'star') {
+        // Brass Gear Ring
+        ctx.rotate(-t.spinAngle * 0.6);
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath();
+        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Spinning Starfruit Body
+        ctx.rotate(t.spinAngle * 1.6);
+        const points = t.tier === 3 ? 6 : 5;
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#713f12';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < points * 2; i++) {
+          const r = i % 2 === 0 ? 18 + t.recoil * 2 : 8;
+          const a = (Math.PI * i) / points;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing Core
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(0, 0, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+      } else if (t.id === 'frost') {
+        // Crystalline Ice Spire
+        const iceGrad = ctx.createLinearGradient(-10, -24, 12, 8);
+        iceGrad.addColorStop(0, '#e0f2fe');
+        iceGrad.addColorStop(0.5, '#38bdf8');
+        iceGrad.addColorStop(1, '#0369a1');
+
+        ctx.fillStyle = iceGrad;
+        ctx.strokeStyle = '#0c4a6e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -26);
+        ctx.lineTo(13, -4);
+        ctx.lineTo(9, 8);
+        ctx.lineTo(-9, 8);
+        ctx.lineTo(-13, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Facet Highlight
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.beginPath();
+        ctx.moveTo(0, -26);
+        ctx.lineTo(4, -4);
+        ctx.lineTo(0, 8);
+        ctx.lineTo(-5, -4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Orbiting Ice Shards
+        const shardCount = t.tier + 1;
+        for (let s = 0; s < shardCount; s++) {
+          const sa = t.spinAngle * 1.4 + (Math.PI * 2 * s) / shardCount;
+          const sx = Math.cos(sa) * 19;
+          const sy = Math.sin(sa) * 10 - 6;
+          ctx.fillStyle = '#bae6fd';
+          ctx.beginPath();
+          ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+      } else if (t.id === 'bomb') {
+        // Wooden Carriage Wheels
+        ctx.fillStyle = '#78350f';
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-14, -13, 28, 6, 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(-14, 7, 28, 6, 2); ctx.fill(); ctx.stroke();
+
+        ctx.rotate(t.angle);
+        const kick = -t.recoil * 6;
+        ctx.translate(kick, 0);
+
+        // Cast-Iron Heavy Barrel
+        const barrelGrad = ctx.createLinearGradient(0, -11, 0, 11);
+        barrelGrad.addColorStop(0, '#64748b');
+        barrelGrad.addColorStop(0.4, '#1e293b');
+        barrelGrad.addColorStop(1, '#090d16');
+        ctx.fillStyle = barrelGrad;
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-10, -10, 28, 20, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Brass Reinforcement Rings
+        ctx.fillStyle = t.tier >= 2 ? '#facc15' : '#d97706';
+        ctx.fillRect(6, -10.5, 4, 21);
+        if (t.tier === 3) ctx.fillRect(-3, -10.5, 4, 21);
+
+        // Fuse Spark
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(-12, 0, 3 + Math.sin(state.time * 24) * 1.2, 0, Math.PI * 2);
+        ctx.fill();
+
+      } else if (t.id === 'farm') {
+        // Radiant Sunflower Totem
+        ctx.rotate(t.spinAngle * 0.45);
+        const petals = 10 + t.tier * 2;
+        for (let p = 0; p < petals; p++) {
+          const pa = (Math.PI * 2 * p) / petals;
+          ctx.fillStyle = p % 2 === 0 ? '#facc15' : '#fbbf24';
+          ctx.strokeStyle = '#b45309';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(Math.cos(pa) * 14, Math.sin(pa) * 14, 7, 4, pa, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.rotate(-t.spinAngle * 0.45);
+
+        // Seed Face Center
+        ctx.fillStyle = '#78350f';
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Happy Face
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.arc(-3.5, -2, 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(3.5, -2, 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 1, 4.5, 0.2, Math.PI - 0.2); ctx.stroke();
+
+      } else if (t.id === 'laser') {
+        // Ornate Arcane Obelisk Base
+        ctx.fillStyle = '#3b0764';
+        ctx.strokeStyle = '#1e1b4b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-12, 8);
+        ctx.lineTo(-7, -14);
+        ctx.lineTo(7, -14);
+        ctx.lineTo(12, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Levitating Energy Orb
+        const bob = Math.sin(state.time * 5) * 2.5;
+        ctx.save();
+        ctx.translate(0, -18 + bob);
+        ctx.shadowColor = '#e879f9';
+        ctx.shadowBlur = 14;
+        const orbGrad = ctx.createRadialGradient(-2, -2, 1, 0, 0, 9);
+        orbGrad.addColorStop(0, '#ffffff');
+        orbGrad.addColorStop(0.5, '#f0abfc');
+        orbGrad.addColorStop(1, '#a21caf');
+        ctx.fillStyle = orbGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 8 + t.tier * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Tier Pips along bottom front of base
+      if (t.tier > 1) {
+        for (let p = 0; p < t.tier; p++) {
+          const px = (p - (t.tier - 1) / 2) * 7;
+          ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(px, 11, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+
+      // Render Crackling Prism Laser Beam
+      if (t.laserBeam && t.laserBeam.life > 0) {
+        ctx.save();
+        ctx.strokeStyle = '#f5d0fe';
+        ctx.shadowColor = '#d946ef';
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = t.tier === 3 ? 7 : 4.5;
+        ctx.beginPath();
+        ctx.moveTo(t.laserBeam.x1, t.laserBeam.y1);
+        ctx.lineTo(t.laserBeam.x2, t.laserBeam.y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawEnemy25D(e) {
+      if (e.hp <= 0) return;
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      // Ground Contact Shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+      ctx.beginPath();
+      ctx.ellipse(0, e.radius + 5, e.radius * 0.85, e.radius * 0.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wobble squash & stretch
+      const wobX = 1 + Math.sin(e.wobblePhase) * 0.06;
+      const wobY = 1 - Math.sin(e.wobblePhase) * 0.06;
+      ctx.scale(wobX, wobY);
+
+      if (e.def.isBoss) {
+        // DREADNOUGHT ZEPPELIN BOSS
+        // Tail Fins
+        ctx.fillStyle = '#581c87';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-28, -14); ctx.lineTo(-44, -24); ctx.lineTo(-38, 0); ctx.lineTo(-44, 24); ctx.lineTo(-28, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Main Airship Hull with 2.5D Shading
+        const hullGrad = ctx.createLinearGradient(0, -32, 0, 32);
+        hullGrad.addColorStop(0, e.hitFlash > 0 ? '#ffffff' : '#c084fc');
+        hullGrad.addColorStop(0.45, e.hitFlash > 0 ? '#ffffff' : '#7e22ce');
+        hullGrad.addColorStop(1, '#3b0764');
+        ctx.fillStyle = hullGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 42, 27, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#facc15';
+        ctx.stroke();
+
+        // Riveted Armor Ribs
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(-10, 0, 12, 25, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(12, 0, 12, 25, 0, 0, Math.PI * 2); ctx.stroke();
+
+        // Damage Cracks below 60% HP
+        if (e.hp < e.maxHp * 0.6) {
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-8, -10); ctx.lineTo(2, -2); ctx.lineTo(-4, 8); ctx.lineTo(10, 14);
+          ctx.stroke();
+        }
+      } else {
+        // BLOON / CRITTERS WITH KNOT TAIL & GLOSSY 3D SHADING
+        // Bloon Knot & String
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, e.radius + 2);
+        ctx.quadraticCurveTo(Math.sin(e.wobblePhase) * 5, e.radius + 8, 0, e.radius + 13);
+        ctx.stroke();
+
+        ctx.fillStyle = e.def.rim;
+        ctx.beginPath();
+        ctx.moveTo(-3.5, e.radius + 3);
+        ctx.lineTo(3.5, e.radius + 3);
+        ctx.lineTo(0, e.radius - 1);
+        ctx.closePath();
+        ctx.fill();
+
+        // Spherical 2.5D Gradient Body
+        const bodyGrad = ctx.createRadialGradient(-e.radius * 0.35, -e.radius * 0.35, 2, 0, 0, e.radius);
+        if (e.hitFlash > 0) {
+          bodyGrad.addColorStop(0, '#ffffff');
+          bodyGrad.addColorStop(1, '#f8fafc');
+        } else {
+          bodyGrad.addColorStop(0, '#ffffff');
+          bodyGrad.addColorStop(0.28, e.def.color);
+          bodyGrad.addColorStop(1, e.def.rim);
+        }
+
+        ctx.fillStyle = bodyGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, e.radius * 0.94, e.radius * 1.06, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.lineWidth = e.def.armored ? 3.2 : 2;
+        ctx.strokeStyle = e.def.armored ? '#cbd5e1' : e.def.rim;
+        ctx.stroke();
+
+        // Metallic Rivet Band on Armored Lead
+        if (e.def.armored) {
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-e.radius * 0.85, 0);
+          ctx.lineTo(e.radius * 0.85, 0);
+          ctx.stroke();
+        }
+
+        // Crisp Specular Gloss Highlight
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.beginPath();
+        ctx.ellipse(-e.radius * 0.34, -e.radius * 0.36, e.radius * 0.28, e.radius * 0.15, -0.65, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Translucent Ice Cube Overlay when Chilled by Frost Spire!
+      if (e.slowTimer > 0) {
+        const ir = e.radius + 3;
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.38)';
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-ir, -ir, ir * 2, ir * 2, 6);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.scale(1 / wobX, 1 / wobY);
+
+      // Segmented Health Bar for Multi-HP Enemies & Bosses
+      if (e.maxHp > 2) {
+        const bw = e.def.isBoss ? 68 : 28;
+        const bh = e.def.isBoss ? 8 : 4.5;
+        const pct = Math.max(0, e.hp / e.maxHp);
+        ctx.fillStyle = '#090d16';
+        ctx.beginPath();
+        ctx.roundRect(-bw / 2 - 1, -e.radius - 13, bw + 2, bh + 2, 3);
+        ctx.fill();
+
+        ctx.fillStyle = e.def.isBoss ? '#facc15' : '#4ade80';
+        ctx.beginPath();
+        ctx.roundRect(-bw / 2, -e.radius - 12, bw * pct, bh, 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function renderScene() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const scaleX = w / LOGICAL_W;
+      const scaleY = h / LOGICAL_H;
+
+      ctx.save();
+      ctx.scale(scaleX, scaleY);
+
+      if (state.shakeTimer > 0) {
+        const sx = (Math.random() - 0.5) * state.shakeIntensity * 2;
+        const sy = (Math.random() - 0.5) * state.shakeIntensity * 2;
+        ctx.translate(sx, sy);
+      }
+
+      // 1. Multi-Layered Terrain Background
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+      bgGrad.addColorStop(0, currentMap.bgTop);
+      bgGrad.addColorStop(1, currentMap.bgBot);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      // Subtle Lawn Checkerboard Mowing Stripes (PvZ 1 aesthetic)
+      ctx.fillStyle = currentMap.id === 'meadow' ? 'rgba(255, 255, 255, 0.065)' : 'rgba(255, 255, 255, 0.03)';
+      const tileSize = 62;
+      for (let gx = 0; gx < LOGICAL_W; gx += tileSize) {
+        for (let gy = 0; gy < LOGICAL_H; gy += tileSize) {
+          if (((gx / tileSize + gy / tileSize) | 0) % 2 === 0) {
+            ctx.fillRect(gx, gy, tileSize, tileSize);
+          }
+        }
+      }
+
+      // Rolling Hill Contour Shading
+      ctx.fillStyle = currentMap.id === 'meadow' ? 'rgba(20, 83, 45, 0.14)' : 'rgba(9, 13, 22, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(240, 620, 380, 140, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(780, 0, 340, 120, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Swaying Grass Tufts & Wildflowers
+      for (const f of envFoliage) {
+        const sway = Math.sin(state.time * 2.4 + f.phase) * 2.5;
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.scale(f.scale, f.scale);
+        if (f.kind === 'tuft') {
+          ctx.strokeStyle = currentMap.id === 'meadow' ? '#15803d' : '#312e81';
+          ctx.lineWidth = 2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-4, 0); ctx.quadraticCurveTo(-5 + sway, -6, -7 + sway, -9);
+          ctx.moveTo(0, 0); ctx.quadraticCurveTo(sway, -7, sway, -11);
+          ctx.moveTo(4, 0); ctx.quadraticCurveTo(5 + sway, -6, 7 + sway, -9);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = f.color;
+          ctx.beginPath();
+          ctx.arc(sway * 0.5, -3, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#854d0e';
+          ctx.beginPath();
+          ctx.arc(sway * 0.5, -3, 1.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 2. Winding 2.5D Cobblestone / Flagstone Road
+      const wps = currentMap.waypoints;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Road Drop Shadow
+      ctx.save();
+      ctx.translate(0, 6);
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.lineWidth = currentMap.pathWidth + 14;
+      ctx.beginPath();
+      wps.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.stroke();
+      ctx.restore();
+
+      // Road Outer Curb
+      ctx.strokeStyle = currentMap.pathOuter;
+      ctx.lineWidth = currentMap.pathWidth + 12;
+      ctx.beginPath();
+      wps.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.stroke();
+
+      // Road Base
+      ctx.strokeStyle = currentMap.pathBase;
+      ctx.lineWidth = currentMap.pathWidth;
+      ctx.beginPath();
+      wps.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.stroke();
+
+      // Individual Beveled Cobblestones
+      for (const cb of envCobbles) {
+        ctx.save();
+        ctx.translate(cb.x, cb.y);
+        ctx.rotate(cb.rot);
+        ctx.fillStyle = currentMap.pathCobble;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, cb.rx, cb.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = cb.shade;
+        ctx.beginPath();
+        ctx.ellipse(0, -1, cb.rx * 0.85, cb.ry * 0.75, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Entrance Portal & Exit Sanctuary Archway
+      const startPt = wps[0];
+      const endPt = wps[wps.length - 1];
+
+      // Entrance Vortex
+      ctx.save();
+      ctx.translate(16, startPt.y);
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      ctx.rotate(state.time * 2);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 1.4); ctx.stroke();
+      ctx.restore();
+
+      // Exit Base Gate
+      ctx.save();
+      ctx.translate(LOGICAL_W - 18, endPt.y);
+      ctx.fillStyle = '#be123c';
+      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fecdd3';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      // Roofed cottage emblem
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.rect(-10, -4, 20, 14); ctx.fill();
+      ctx.fillStyle = '#9f1239';
+      ctx.beginPath(); ctx.moveTo(-13, -4); ctx.lineTo(0, -15); ctx.lineTo(13, -4); ctx.closePath(); ctx.fill();
+      ctx.restore();
+
+      // 3. Hand-Crafted 2.5D Map Obstacles
+      for (const obs of currentMap.obstacles) {
+        ctx.save();
+        // Ground shadow under every obstacle
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(obs.x + 4, obs.y + obs.r * 0.45, obs.r * 0.95, obs.r * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (obs.type === 'pond') {
+          const pondGrad = ctx.createRadialGradient(obs.x - 12, obs.y - 12, 6, obs.x, obs.y, obs.r);
+          pondGrad.addColorStop(0, '#38bdf8');
+          pondGrad.addColorStop(1, '#0369a1');
+          ctx.fillStyle = pondGrad;
+          ctx.beginPath(); ctx.arc(obs.x, obs.y, obs.r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 4; ctx.stroke();
+
+          // Lilypad & Pink Lotus
+          ctx.fillStyle = '#22c55e';
+          ctx.beginPath();
+          ctx.arc(obs.x - 14, obs.y - 8, 13, 0.25, Math.PI * 1.85);
+          ctx.lineTo(obs.x - 14, obs.y - 8);
+          ctx.fill();
+          ctx.fillStyle = '#f472b6';
+          ctx.beginPath(); ctx.arc(obs.x - 14, obs.y - 8, 4.5, 0, Math.PI * 2); ctx.fill();
+
+        } else if (obs.type === 'tree') {
+          const sway = Math.sin(state.time * 1.8 + obs.x) * 2.5;
+          // Trunk
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(obs.x - 6, obs.y - 4, 12, 22);
+          // Layered Foliage Canopies
+          ctx.fillStyle = '#15803d';
+          ctx.beginPath(); ctx.arc(obs.x + sway, obs.y - 10, obs.r * 0.85, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#22c55e';
+          ctx.beginPath(); ctx.arc(obs.x - 5 + sway, obs.y - 16, obs.r * 0.65, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#4ade80';
+          ctx.beginPath(); ctx.arc(obs.x - 8 + sway, obs.y - 20, obs.r * 0.35, 0, Math.PI * 2); ctx.fill();
+
+        } else if (obs.type === 'pumpkin') {
+          // Glowing Jack-O'-Lantern with Warm Radial Light Halo
+          const halo = ctx.createRadialGradient(obs.x, obs.y, 6, obs.x, obs.y, obs.r * 2.2);
+          halo.addColorStop(0, 'rgba(251, 146, 60, 0.42)');
+          halo.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath(); ctx.arc(obs.x, obs.y, obs.r * 2.2, 0, Math.PI * 2); ctx.fill();
+
+          ctx.fillStyle = '#ea580c';
+          ctx.strokeStyle = '#431407';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.ellipse(obs.x, obs.y, 22, 18, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          // Glowing Eyes
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath(); ctx.moveTo(obs.x - 9, obs.y - 4); ctx.lineTo(obs.x - 4, obs.y - 9); ctx.lineTo(obs.x - 2, obs.y - 3); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(obs.x + 9, obs.y - 4); ctx.lineTo(obs.x + 4, obs.y - 9); ctx.lineTo(obs.x + 2, obs.y - 3); ctx.fill();
+
+        } else if (obs.type === 'tombstone') {
+          ctx.fillStyle = '#475569';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.roundRect(obs.x - 16, obs.y - 20, 32, 34, [14, 14, 3, 3]);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(obs.x - 2, obs.y - 12, 4, 16);
+          ctx.fillRect(obs.x - 7, obs.y - 8, 14, 4);
+
+        } else if (obs.type === 'deadtree') {
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 6;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(obs.x, obs.y + 14); ctx.lineTo(obs.x, obs.y - 16);
+          ctx.moveTo(obs.x, obs.y - 4); ctx.lineTo(obs.x - 15, obs.y - 18);
+          ctx.moveTo(obs.x, obs.y - 8); ctx.lineTo(obs.x + 15, obs.y - 20);
+          ctx.stroke();
+
+        } else if (obs.type === 'sign') {
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(obs.x - 3, obs.y, 6, 18);
+          ctx.fillStyle = '#d97706';
+          ctx.strokeStyle = '#451a03';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(obs.x - 18, obs.y - 14, 36, 18, 4); ctx.fill(); ctx.stroke();
+
+        } else {
+          // Mossy Boulder
+          ctx.fillStyle = '#64748b';
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(obs.x, obs.y, obs.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#4ade80';
+          ctx.beginPath(); ctx.arc(obs.x - 4, obs.y - obs.r + 5, obs.r * 0.45, Math.PI, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 4. Selected Tower Dashed Range Ring
+      if (state.selectedTower) {
+        const st = state.selectedTower;
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.13)';
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.9)';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([10, 8]);
+        ctx.lineDashOffset = -state.time * 24;
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.range, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 5. Render 2.5D Towers sorted by Y-depth
+      const sortedTowers = [...towers].sort((a, b) => a.y - b.y);
+      for (const t of sortedTowers) {
+        drawTower25D(t);
+      }
+
+      // 6. Render 2.5D Enemies sorted by Y-depth
+      const sortedEnemies = [...enemies].sort((a, b) => a.y - b.y);
+      for (const e of sortedEnemies) {
+        drawEnemy25D(e);
+      }
+
+      // 7. Projectiles with Trail Ribbons
+      for (const p of projectiles) {
+        if (p.trail && p.trail.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = p.color;
+          ctx.globalAlpha = 0.4;
+          ctx.lineWidth = p.radius * 1.3;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          p.trail.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 8. Collectible Sun Orbs (Custom Vector Sunburst)
+      for (const s of sunOrbs) {
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(state.time * 2.5);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+        ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = '#fef9c3';
+        ctx.beginPath(); ctx.arc(-3, -3, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // 9. Expanding Shockwaves, Confetti Particles & Floating Popups
+      for (const sw of shockwaves) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife);
+        ctx.strokeStyle = sw.color;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const pt of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life * 2);
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.rot);
+        ctx.fillStyle = pt.color;
+        if (pt.confetti) {
+          ctx.fillRect(-pt.r, -pt.r * 0.6, pt.r * 2, pt.r * 1.2);
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      for (const ft of floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+        ctx.font = `bold ${ft.size}px Fredoka, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 3.5;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+
+      // 10. Atmospheric Lighting & Fireflies / Sunbeams
+      if (currentMap.id === 'graveyard') {
+        // Moonlit Twilight Vignette + Glowing Fireflies
+        const vig = ctx.createRadialGradient(LOGICAL_W / 2, LOGICAL_H / 2, 220, LOGICAL_W / 2, LOGICAL_H / 2, 620);
+        vig.addColorStop(0, 'rgba(15, 23, 42, 0)');
+        vig.addColorStop(1, 'rgba(9, 13, 22, 0.45)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+        for (const ff of envFireflies) {
+          const pulse = 0.4 + Math.sin(state.time * 4 + ff.phase) * 0.4;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0.1, pulse);
+          ctx.fillStyle = '#fde047';
+          ctx.shadowColor = '#facc15';
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(ff.x, ff.y, ff.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      } else {
+        // Warm Sunbeams on Sunlit Meadow
+        ctx.save();
+        const beamGrad = ctx.createLinearGradient(0, 0, 420, 420);
+        beamGrad.addColorStop(0, 'rgba(254, 249, 195, 0.14)');
+        beamGrad.addColorStop(1, 'rgba(254, 249, 195, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.lineTo(380, 0); ctx.lineTo(620, 620); ctx.lineTo(140, 620);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 11. Tower Placement Ghost & Animated Dashed Range Ring
+      if (state.placingTowerId && state.mouse.inside) {
+        const def = TOWER_TYPES.find(t => t.id === state.placingTowerId);
+        const valid = isValidPlacement(state.mouse.x, state.mouse.y);
+
+        ctx.save();
+        ctx.fillStyle = valid ? 'rgba(74, 222, 128, 0.2)' : 'rgba(244, 63, 94, 0.25)';
+        ctx.strokeStyle = valid ? '#4ade80' : '#fb7185';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([8, 6]);
+        ctx.lineDashOffset = -state.time * 20;
+        ctx.beginPath();
+        ctx.arc(state.mouse.x, state.mouse.y, def.range, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = valid ? def.color : '#e11d48';
+        ctx.beginPath();
+        ctx.arc(state.mouse.x, state.mouse.y, 19, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#0f172a';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * ============================================================================
+     * 9. GAME LIFECYCLE & INPUT HANDLERS
+     * ============================================================================
+     */
+    function startGame(mapKey) {
+      selectedMapKey = mapKey;
+      currentMap = MAPS[mapKey];
+      buildMapVisuals();
+
+      state.screen = 'playing';
+      state.paused = false;
+      state.cash = currentMap.startCash;
+      state.lives = currentMap.startLives;
+      state.waveIndex = 0;
+      state.waveActive = false;
+      state.spawnQueue = [];
+      state.placingTowerId = null;
+      state.selectedTower = null;
+      state.stats = { pops: 0, cashEarned: 0, towersBuilt: 0 };
+
+      towers = [];
+      enemies = [];
+      projectiles = [];
+      shockwaves = [];
+      particles = [];
+      floatingTexts = [];
+      sunOrbs = [];
+
+      hudMapLabel.textContent = currentMap.name;
+      document.getElementById('title-overlay').classList.add('hidden');
+      document.getElementById('end-overlay').classList.add('hidden');
+      document.getElementById('pause-overlay').classList.add('hidden');
+      placementBanner.classList.add('hidden');
+      inspectorEl.classList.add('hidden');
+
+      updateHUD();
+    }
+
+    function endGame(victory) {
+      state.screen = victory ? 'victory' : 'gameover';
+      state.waveActive = false;
+      cancelPlacement();
+      closeInspector();
+
+      document.getElementById('end-title').textContent = victory ? 'VICTORY!' : 'DEFENSES BREACHED!';
+      document.getElementById('end-title').className = `font-cartoon text-3xl font-bold mb-1 ${victory ? 'text-amber-300' : 'text-rose-400'}`;
+      document.getElementById('end-subtitle').textContent = victory
+        ? `You conquered ${currentMap.name} across all 15 waves!`
+        : `Fallen on Wave ${state.waveIndex + 1} in ${currentMap.name}.`;
+
+      document.getElementById('stat-pops').textContent = state.stats.pops;
+      document.getElementById('stat-cash').textContent = `$${state.stats.cashEarned}`;
+      document.getElementById('stat-towers').textContent = state.stats.towersBuilt;
+
+      if (victory) AudioEngine.waveClear();
+      else AudioEngine.explosion();
+
+      document.getElementById('end-overlay').classList.remove('hidden');
+    }
+
+    function toLogicalCoords(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * LOGICAL_W,
+        y: ((clientY - rect.top) / rect.height) * LOGICAL_H
+      };
+    }
+
+    function handleCanvasClick(x, y) {
+      if (state.screen !== 'playing' || state.paused) return;
+
+      for (let i = sunOrbs.length - 1; i >= 0; i--) {
+        const s = sunOrbs[i];
+        if (Math.hypot(x - s.x, y - s.y) < 30) {
+          const total = s.value + 5;
+          state.cash += total;
+          state.stats.cashEarned += total;
+          if (s.tower) s.tower.pops += total;
+          AudioEngine.sunChime();
+          spawnBurst(s.x, s.y, '#fde047', 8, 80);
+          addFloatingText(s.x, s.y - 10, `+$${total} (BONUS!)`, '#fde047', 14);
+          sunOrbs.splice(i, 1);
+          updateHUD();
+          return;
+        }
+      }
+
+      if (state.placingTowerId) {
+        const def = TOWER_TYPES.find(t => t.id === state.placingTowerId);
+        if (state.cash >= def.cost && isValidPlacement(x, y)) {
+          createTower(state.placingTowerId, x, y);
+        } else {
+          AudioEngine.armorClink();
+          addFloatingText(x, y - 16, 'Invalid Spot!', '#fb7185', 14);
+        }
+        return;
+      }
+
+      for (const t of towers) {
+        if (Math.hypot(x - t.x, y - t.y) <= 24) {
+          AudioEngine.shoot();
+          openInspector(t);
+          return;
+        }
+      }
+
+      closeInspector();
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      const pt = toLogicalCoords(e.clientX, e.clientY);
+      state.mouse.x = pt.x;
+      state.mouse.y = pt.y;
+      state.mouse.inside = true;
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      state.mouse.inside = false;
+    });
+
+    canvas.addEventListener('click', (e) => {
+      const pt = toLogicalCoords(e.clientX, e.clientY);
+      handleCanvasClick(pt.x, pt.y);
+    });
+
+    canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (state.placingTowerId) cancelPlacement();
+      else closeInspector();
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+      const touch = e.touches[0];
+      const pt = toLogicalCoords(touch.clientX, touch.clientY);
+      state.mouse.x = pt.x;
+      state.mouse.y = pt.y;
+      state.mouse.inside = true;
+      handleCanvasClick(pt.x, pt.y);
+    }, { passive: true });
+
+    window.addEventListener('keydown', (e) => {
+      if (state.screen !== 'playing') return;
+      if (e.code === 'Escape') {
+        if (state.placingTowerId) cancelPlacement();
+        else if (state.selectedTower) closeInspector();
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        if (!state.waveActive) startNextWave();
+      } else if (e.code === 'KeyP') {
+        togglePause();
+      } else if (e.key >= '1' && e.key <= '6') {
+        const idx = parseInt(e.key, 10) - 1;
+        if (TOWER_TYPES[idx]) selectTowerToPlace(TOWER_TYPES[idx].id);
+      }
+    });
+
+    btnStartWave.addEventListener('click', startNextWave);
+
+    document.getElementById('btn-autostart').addEventListener('click', (e) => {
+      state.autoStart = !state.autoStart;
+      e.currentTarget.classList.toggle('border-emerald-400', state.autoStart);
+      e.currentTarget.classList.toggle('text-emerald-300', state.autoStart);
+      AudioEngine.shoot();
+    });
+
+    document.getElementById('btn-speed').addEventListener('click', (e) => {
+      state.gameSpeed = state.gameSpeed === 1 ? 2 : 1;
+      e.currentTarget.textContent = `${state.gameSpeed}x`;
+      e.currentTarget.classList.toggle('border-amber-400', state.gameSpeed === 2);
+      AudioEngine.shoot();
+    });
+
+    function togglePause() {
+      if (state.screen !== 'playing') return;
+      state.paused = !state.paused;
+      document.getElementById('pause-overlay').classList.toggle('hidden', !state.paused);
+    }
+
+    document.getElementById('btn-pause').addEventListener('click', togglePause);
+    document.getElementById('btn-resume').addEventListener('click', togglePause);
+    document.getElementById('btn-quit-menu').addEventListener('click', () => {
+      state.paused = false;
+      state.screen = 'title';
+      document.getElementById('pause-overlay').classList.add('hidden');
+      document.getElementById('title-overlay').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      const m = AudioEngine.toggleMute();
+      document.getElementById('icon-sound-on').classList.toggle('hidden', m);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', !m);
+    });
+
+    document.getElementById('btn-cancel-place').addEventListener('click', cancelPlacement);
+    document.getElementById('btn-close-inspector').addEventListener('click', closeInspector);
+    document.getElementById('btn-upgrade-tower').addEventListener('click', upgradeSelectedTower);
+    document.getElementById('btn-sell-tower').addEventListener('click', sellSelectedTower);
+
+    document.getElementById('btn-cycle-target').addEventListener('click', () => {
+      if (!state.selectedTower) return;
+      state.selectedTower.targetMode = (state.selectedTower.targetMode + 1) % TARGET_MODES.length;
+      AudioEngine.shoot();
+      refreshInspector();
+    });
+
+    document.querySelectorAll('.map-select-card').forEach(card => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('.map-select-card').forEach(c => {
+          c.classList.remove('border-lime-400', 'border-purple-400');
+          c.classList.add('border-slate-700');
+        });
+        selectedMapKey = card.dataset.map;
+        card.classList.remove('border-slate-700');
+        card.classList.add(selectedMapKey === 'meadow' ? 'border-lime-400' : 'border-purple-400');
+        AudioEngine.shoot();
+      });
+    });
+
+    document.getElementById('btn-launch-game').addEventListener('click', () => {
+      startGame(selectedMapKey);
+    });
+
+    document.getElementById('btn-replay').addEventListener('click', () => {
+      startGame(selectedMapKey);
+    });
+
+    document.getElementById('btn-end-maps').addEventListener('click', () => {
+      document.getElementById('end-overlay').classList.add('hidden');
+      document.getElementById('title-overlay').classList.remove('hidden');
+      state.screen = 'title';
+    });
+
+    function resizeCanvas() {
+      const rect = wrapper.getBoundingClientRect();
+      canvas.width = Math.max(320, Math.floor(rect.width));
+      canvas.height = Math.max(240, Math.floor(rect.height));
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    let lastTimestamp = performance.now();
+    function mainLoop(now) {
+      requestAnimationFrame(mainLoop);
+      const dt = Math.min((now - lastTimestamp) / 1000, 0.05);
+      lastTimestamp = now;
+
+      updateSimulation(dt);
+      renderScene();
+    }
+
+    window.addEventListener('load', () => {
+      resizeCanvas();
+      buildMapVisuals();
+      renderShop();
+      updateHUD();
+      requestAnimationFrame(mainLoop);
+    });
+  </script>
+</body>
+</html>
