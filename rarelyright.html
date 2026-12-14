@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rarely Right</title>
+  <meta name="description" content="A rare-answer trivia game. Seven prompts, 25 seconds each. The rarer your answer, the more points you earn.">
+  <style>
+    :root {
+      --bg: #0f1226;
+      --card: #1a1f3d;
+      --fg: #f3f4ff;
+      --muted: #b9bde0;
+      --accent: #2ee6c5;
+      --line: rgba(255,255,255,.22);
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+      padding: 1rem;
+    }
+    .app { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; }
+    header { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    h1 span { color: var(--accent); }
+    .sub { margin: 0; color: var(--muted); }
+
+    button {
+      font: inherit; cursor: pointer; border-radius: 999px;
+      border: 2px solid var(--accent); background: transparent; color: var(--fg);
+      padding: .5rem 1.1rem; font-weight: 600;
+    }
+    button.primary { background: var(--accent); color: #07261f; }
+    button:hover:not(:disabled) { filter: brightness(1.12); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #ffe600; outline-offset: 2px; }
+
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 1.25rem; }
+    .stats { display: flex; justify-content: space-between; color: var(--muted); font-variant-numeric: tabular-nums; margin-bottom: .75rem; }
+    .stats b { color: var(--fg); }
+
+    .timer { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+    .bar { flex: 1; height: 12px; background: rgba(255,255,255,.15); border-radius: 6px; overflow: hidden; }
+    .bar div { height: 100%; width: 100%; background: var(--accent); transition: width .1s linear; }
+    .bar.warn div { background: #ff6b6b; }
+    .secs { min-width: 3.2rem; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    #prompt { margin: 0 0 1rem; font-size: clamp(1.35rem, 5vw, 1.8rem); }
+    form { display: flex; gap: .5rem; }
+    input[type=text] {
+      flex: 1; min-width: 0; font: inherit; font-size: 1.1rem;
+      padding: .65rem .9rem; border-radius: 12px;
+      border: 2px solid var(--line); background: #0c0f22; color: var(--fg);
+    }
+    input[type=text]:disabled { opacity: .6; }
+    #msg { min-height: 1.5rem; margin: .6rem 0 0; color: var(--muted); }
+
+    .reveal { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+    .reveal p { margin: .3rem 0; }
+    .badge {
+      display: inline-block; padding: .1rem .65rem; border-radius: 999px;
+      font-weight: 700; font-size: .9rem; border: 2px solid currentColor;
+    }
+    .t0 { color: #c9ccdf; }
+    .t1 { color: #7ee787; }
+    .t2 { color: #79c0ff; }
+    .t3 { color: #ffd54a; }
+    .hint { color: var(--muted); font-size: .95rem; }
+
+    .big { font-size: 2.6rem; font-weight: 800; margin: .25rem 0; }
+    ol.res { padding-left: 1.3rem; display: flex; flex-direction: column; gap: .85rem; }
+    ol.res li { padding-bottom: .6rem; border-bottom: 1px solid var(--line); }
+    ol.res li:last-child { border-bottom: 0; }
+    .rq { font-weight: 600; }
+    .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .75rem; }
+    footer { color: var(--muted); font-size: .85rem; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip: rect(0 0 0 0); white-space: nowrap;
+    }
+    @media (prefers-reduced-motion: reduce) { .bar div { transition: none; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Rarely <span>Right</span></h1>
+        <p class="sub">Name something. The rarer your answer, the more points you score.</p>
+      </div>
+      <button type="button" id="randBtn" title="Loads a brand new set of 7 questions">🎲 Randomize questions</button>
+    </header>
+
+    <!-- INTRO -->
+    <section class="card" id="intro" aria-labelledby="introTitle">
+      <h2 id="introTitle" tabindex="-1" style="margin-top:0">Ready for a new set?</h2>
+      <p id="introMsg"></p>
+      <ul>
+        <li>Each round has <b>7 prompts</b> and you get <b>25 seconds</b> for each.</li>
+        <li>Every prompt has lots of right answers. Obvious ones are worth little, unusual ones are worth a lot.</li>
+        <li>If an answer isn't recognised you can try another until the clock runs out.</li>
+        <li>Max score is 700. Press <b>Randomize</b> any time between rounds for 7 new questions.</li>
+      </ul>
+      <div class="actions"><button type="button" class="primary" id="startBtn">Start round</button></div>
+    </section>
+
+    <!-- PLAY -->
+    <section class="card" id="play" hidden aria-label="Game">
+      <div class="stats">
+        <span>Question <b id="qn">1</b> of 7</span>
+        <span>Score <b id="score">0</b></span>
+      </div>
+      <div class="timer" aria-hidden="true">
+        <div class="bar" id="bar"><div id="barFill"></div></div>
+        <div class="secs"><span id="secs">25</span>s</div>
+      </div>
+      <h2 id="prompt"></h2>
+      <form id="form" autocomplete="off">
+        <input type="text" id="answer" aria-labelledby="prompt" autocapitalize="none" spellcheck="false" enterkeyhint="send">
+        <button type="submit" class="primary" id="submitBtn">Submit</button>
+      </form>
+      <p id="msg" role="status"></p>
+      <div class="reveal" id="reveal" hidden>
+        <p id="revealMain"></p>
+        <p class="hint" id="revealHint"></p>
+        <div class="actions"><button type="button" class="primary" id="nextBtn">Next question</button></div>
+      </div>
+    </section>
+
+    <!-- RESULTS -->
+    <section class="card" id="results" hidden aria-labelledby="resTitle">
+      <h2 id="resTitle" tabindex="-1" style="margin-top:0">Round complete</h2>
+      <div class="big"><span id="finalScore">0</span><span style="font-size:.4em;font-weight:600"> / 700</span></div>
+      <p>Rank: <b id="rank"></b> <span class="hint" id="best"></span></p>
+      <ol class="res" id="resList"></ol>
+      <div class="actions">
+        <button type="button" class="primary" id="againBtn">🎲 Randomize &amp; play again</button>
+      </div>
+    </section>
+
+    <footer>
+      Inspired by the daily "rare answer" trivia format. All questions here are original. Rarity tiers are
+      my own estimates of how common each answer is, not real player data, and the answer lists aren't exhaustive.
+    </footer>
+  </div>
+
+  <p class="sr-only" id="live" aria-live="polite"></p>
+
+  <script>
+  (function () {
+    'use strict';
+
+    var SECONDS = 25;
+    var COUNT = 7;
+    var TIERS = [
+      { name: 'Common',    pts: 10,  cls: 't0' },
+      { name: 'Uncommon',  pts: 30,  cls: 't1' },
+      { name: 'Rare',      pts: 60,  cls: 't2' },
+      { name: 'Legendary', pts: 100, cls: 't3' }
+    ];
+
+    /* Each prompt: four strings (Common, Uncommon, Rare, Legendary).
+       Items are comma-separated; "|" separates aliases (first one is the display name). */
+    var BANK = [
+      { q: "Name a country in Europe.", t: [
+        "France,Germany,Italy,Spain,United Kingdom|UK|England|Britain|Great Britain",
+        "Portugal,Netherlands|Holland,Greece,Sweden,Norway,Poland,Ireland,Switzerland,Belgium,Austria,Denmark,Finland",
+        "Ukraine,Romania,Hungary,Czech Republic|Czechia,Croatia,Serbia,Bulgaria,Iceland,Slovakia,Slovenia,Lithuania,Latvia,Estonia,Scotland,Turkey",
+        "Luxembourg,Malta,Albania,North Macedonia|Macedonia,Montenegro,Bosnia and Herzegovina|Bosnia,Moldova,Belarus,Kosovo,Andorra,Monaco,Liechtenstein,San Marino,Vatican City|Vatican,Cyprus,Wales,Northern Ireland"
+      ]},
+      { q: "Name a fruit.", t: [
+        "Apple,Banana,Orange,Strawberry,Grape",
+        "Watermelon,Pineapple,Mango,Peach,Pear,Cherry,Blueberry,Lemon,Kiwi,Raspberry,Plum,Lime",
+        "Pomegranate,Apricot,Grapefruit,Papaya,Cantaloupe,Blackberry,Coconut,Fig,Nectarine,Tangerine|Clementine|Mandarin,Cranberry,Avocado,Dragon Fruit|Dragonfruit|Pitaya,Honeydew,Passion Fruit|Passionfruit,Guava,Lychee",
+        "Persimmon,Quince,Durian,Jackfruit,Starfruit|Star Fruit,Gooseberry,Mulberry,Elderberry,Kumquat,Rambutan,Mangosteen,Tamarillo,Soursop,Loquat,Date,Boysenberry,Currant,Cherimoya,Ugli Fruit,Breadfruit,Plantain,Tangelo,Pomelo,Salak,Longan,Jujube,Sapodilla"
+      ]},
+      { q: "Name a musical instrument.", t: [
+        "Guitar,Piano,Drums|Drum,Violin,Flute",
+        "Trumpet,Saxophone|Sax,Cello,Clarinet,Bass|Bass Guitar,Harp,Trombone,Keyboard,Ukulele,Harmonica,Tuba,Organ,Banjo,Xylophone,Accordion,Oboe",
+        "Bassoon,French Horn|Horn,Mandolin,Viola,Triangle,Tambourine,Bagpipes,Recorder,Synthesizer|Synth,Cymbals,Double Bass|Upright Bass,Piccolo,Timpani|Kettle Drum,Bongos|Bongo,Maracas,Sitar,Didgeridoo,Kazoo",
+        "Theremin,Harpsichord,Lute,Glockenspiel,Celesta,Ocarina,Hurdy Gurdy,Zither,Dulcimer,Marimba,Vibraphone,Tabla,Djembe,Kalimba|Thumb Piano,Bouzouki,English Horn|Cor Anglais,Contrabassoon,Sousaphone,Concertina,Pan Flute|Panflute,Steel Drum|Steel Pan,Cowbell,Balalaika,Shamisen,Erhu,Koto,Oud,Cajon,Vuvuzela,Euphonium,Cornet,Flugelhorn,Melodica,Autoharp,Sackbut"
+      ]},
+      { q: "Name something you'd find in a kitchen.", t: [
+        "Fridge|Refrigerator,Stove|Oven,Sink,Microwave,Table",
+        "Knife,Spoon,Fork,Plate,Cup|Mug,Frying Pan|Pan,Pot,Cupboard|Cabinet,Dishwasher,Toaster,Kettle,Countertop|Counter,Bowl,Chair,Drawer",
+        "Blender,Cutting Board|Chopping Board,Whisk,Spatula,Ladle,Colander,Tongs,Oven Mitt|Oven Mitts,Can Opener,Peeler,Grater,Rolling Pin,Measuring Cup,Timer,Dish Towel|Tea Towel|Towel,Sponge,Apron,Trash Can|Garbage Can|Bin|Trash,Coffee Maker|Coffee Machine",
+        "Mortar and Pestle,Garlic Press,Mandoline,Sieve|Strainer,Zester,Ice Cream Scoop|Scoop,Salad Spinner,Pizza Cutter,Funnel,Skewers,Pressure Cooker,Rice Cooker,Air Fryer,Bread Box|Breadbox,Lazy Susan,Tea Strainer,Baster,Meat Thermometer,Nutcracker,Corkscrew|Wine Opener,Bottle Opener,Egg Timer,Pepper Mill|Pepper Grinder,Cheese Slicer,Potato Masher,Apple Corer,Mixing Bowl,Slow Cooker|Crock Pot,Stand Mixer"
+      ]},
+      { q: "Name an animal that lives in the ocean.", t: [
+        "Shark,Whale,Dolphin,Fish,Octopus",
+        "Jellyfish,Sea Turtle|Turtle,Crab,Seal,Starfish|Sea Star,Squid,Orca|Killer Whale,Stingray|Ray,Lobster,Seahorse,Eel,Clownfish,Shrimp,Manta Ray",
+        "Sea Lion,Walrus,Narwhal,Swordfish,Tuna,Salmon,Manatee,Sea Otter|Otter,Pufferfish|Blowfish,Anglerfish,Sea Urchin|Urchin,Clam,Oyster,Barracuda,Hammerhead Shark|Hammerhead,Great White Shark|Great White,Krill,Coral,Sea Cucumber,Mackerel,Marlin,Sunfish|Mola Mola",
+        "Dugong,Nautilus,Cuttlefish,Lanternfish,Oarfish,Giant Squid,Sea Anemone|Anemone,Hagfish,Remora,Moray Eel|Moray,Lionfish,Pipefish,Nudibranch|Sea Slug,Sea Snake,Blobfish,Vampire Squid,Isopod,Barnacle,Leafy Sea Dragon|Sea Dragon,Sailfish,Horseshoe Crab,Mantis Shrimp,Portuguese Man o' War|Man o War|Man of War,Beluga|Beluga Whale,Humpback Whale|Humpback,Blue Whale,Sperm Whale,Sea Pen,Sea Spider,Wolffish,Grenadier,Viperfish,Gulper Eel,Tube Worm"
+      ]},
+      { q: "Name a color.", t: [
+        "Red,Blue,Green,Yellow,Purple",
+        "Orange,Pink,Black,White,Brown,Gray|Grey",
+        "Teal,Turquoise,Gold,Silver,Indigo,Violet,Maroon,Navy|Navy Blue,Cyan,Magenta,Beige,Lavender,Tan,Coral,Lime|Lime Green,Peach,Burgundy,Crimson,Scarlet",
+        "Chartreuse,Vermilion,Mauve,Ochre|Ocher,Fuchsia,Periwinkle,Cerulean,Taupe,Amber,Ivory,Khaki,Mint|Mint Green,Aquamarine,Sienna,Umber,Saffron,Puce,Cobalt,Emerald,Plum,Olive,Salmon,Rust,Sage,Mustard,Cream,Azure,Magnolia,Cornflower,Ecru,Fawn,Heliotrope,Mulberry,Onyx,Orchid,Sepia,Viridian,Wisteria,Lilac"
+      ]},
+      { q: "Name a type of tree.", t: [
+        "Oak,Maple,Pine,Birch,Palm",
+        "Willow,Elm,Cedar,Apple,Cherry,Redwood,Spruce,Fir,Ash,Cypress,Walnut,Bamboo",
+        "Beech,Poplar,Sycamore,Magnolia,Aspen,Hickory,Mahogany,Eucalyptus,Baobab,Dogwood,Juniper,Olive,Banyan,Sequoia,Chestnut,Hemlock,Larch,Pecan,Fig",
+        "Hawthorn,Linden|Basswood,Alder,Hornbeam,Yew,Rowan|Mountain Ash,Tamarack,Ginkgo|Gingko,Teak,Ebony,Mimosa,Jacaranda,Acacia,Buckeye,Catalpa,Sassafras,Tulip Tree|Tulip Poplar,Bald Cypress,Joshua Tree,Monkey Puzzle,Cottonwood,Locust,Mulberry,Persimmon,Balsa,Sandalwood,Rosewood,Kapok,Hazel,Box Elder,Tupelo,Sweetgum,Plane Tree,Wild Cherry"
+      ]},
+      { q: "Name a board game.", t: [
+        "Monopoly,Chess,Scrabble,Checkers|Draughts,Clue|Cluedo",
+        "Risk,Battleship,Connect Four|Connect 4,Sorry,Trouble,Candy Land,Game of Life|Life,Jenga,Backgammon,Operation,Mouse Trap|Mousetrap,Twister,Trivial Pursuit,Catan|Settlers of Catan",
+        "Pictionary,Scattergories,Boggle,Ticket to Ride,Carcassonne,Pandemic,Mastermind,Stratego,Go,Othello|Reversi,Cranium,Taboo,Guess Who,Hungry Hungry Hippos|Hungry Hippos,Scotland Yard,Yahtzee",
+        "Azul,Codenames,Terraforming Mars,Wingspan,Root,Agricola,Dominion,7 Wonders|Seven Wonders,Splendor,Gloomhaven,Small World,Betrayal at House on the Hill,Dixit,Blokus,Mancala,Parcheesi|Ludo,Chinese Checkers,Sequence,Tsuro,Kingdomino,Cascadia,Everdell,Scythe,Arkham Horror,Twilight Struggle,Puerto Rico,Power Grid,Concordia,Dune Imperium,Patchwork,Cataan"
+      ]},
+      { q: "Name a planet or a moon in our solar system.", t: [
+        "Mars,Earth,Jupiter,Saturn,Venus",
+        "Mercury,Neptune,Uranus,Moon,Pluto",
+        "Titan,Europa,Io,Ganymede,Callisto,Triton,Enceladus,Phobos,Deimos,Ceres",
+        "Charon,Mimas,Miranda,Oberon,Titania,Umbriel,Ariel,Iapetus,Rhea,Dione,Tethys,Hyperion,Phoebe,Nereid,Proteus,Eris,Haumea,Makemake,Sedna,Amalthea,Himalia,Puck,Larissa,Despina,Thebe,Metis,Adrastea,Elara,Pasiphae,Janus,Epimetheus,Pandora,Prometheus,Atlas,Pan,Hydra,Nix,Kerberos,Styx,Cordelia,Ophelia,Bianca,Cressida,Desdemona,Juliet,Portia,Rosalind,Belinda,Naiad,Thalassa,Galatea,Halimede,Sao,Laomedeia,Psamathe,Neso"
+      ]},
+      { q: "Name a US state.", t: [
+        "California,Texas,Florida,New York,Hawaii",
+        "Alaska,Arizona,Nevada,Colorado,Washington,Oregon,Illinois,Ohio,Georgia,Michigan,Pennsylvania,Virginia,Massachusetts,Utah",
+        "Maine,Vermont,New Jersey,Kentucky,Tennessee,Alabama,Louisiana,Montana,Idaho,Wyoming,Oklahoma,Kansas,Iowa,Minnesota,Wisconsin,Indiana,Missouri,North Carolina,South Carolina,New Mexico,New Hampshire",
+        "Delaware,Rhode Island,Nebraska,North Dakota,South Dakota,West Virginia,Mississippi,Arkansas,Maryland,Connecticut"
+      ]},
+      { q: "Name a programming language.", t: [
+        "Python,JavaScript|JS,Java,C++|CPP,C",
+        "PHP,Ruby,Swift,C#|CSharp|C Sharp,Go|Golang,Rust,TypeScript|TS,Kotlin,SQL",
+        "Perl,R,Scala,Haskell,Lua,Dart,MATLAB,Assembly,Bash|Shell,Objective-C|Objective C,Lisp,Fortran,COBOL,Visual Basic|VB,BASIC,Pascal,Julia,Elixir,Clojure",
+        "Erlang,OCaml,F#|FSharp,Prolog,Smalltalk,Ada,APL,Forth,Racket,Scheme,Groovy,Zig,Nim,Crystal,D,Haxe,CoffeeScript,Brainfuck,Logo,Scratch,Delphi,Tcl,AWK,ABAP,Solidity,PowerShell,Verilog,VHDL,Vala,Eiffel,Idris,Elm,PureScript,ReasonML,Hack,Apex,Awk,Sed,Raku,Coq,Agda,Lean,Mojo,Gleam"
+      ]},
+      { q: "Name a sport played with a ball.", t: [
+        "Soccer|Football,Basketball,Baseball,Tennis,Volleyball",
+        "Golf,Rugby,Cricket,American Football,Softball,Handball,Table Tennis|Ping Pong,Bowling,Dodgeball,Lacrosse,Billiards|Pool,Snooker",
+        "Water Polo,Squash,Racquetball,Netball,Kickball,Polo,Croquet,Bocce|Boccia,Pickleball,Field Hockey,Rounders,T-Ball|Tee Ball",
+        "Sepak Takraw,Hurling,Gaelic Football,Jai Alai|Pelota,Korfball,Camogie,Shinty,Fives,Real Tennis|Royal Tennis,Pesapallo,Bossaball,Roundnet|Spikeball,Tchoukball,Cycle Ball,Wallyball,Footvolley,Teqball,Quidditch,Underwater Rugby,Footgolf,Disc Golf,Padel,Paddle Tennis,Racketlon,Kin-Ball|Kin Ball,Bandy,Pickle Ball,Sepaktakraw,Kabaddi"
+      ]},
+      { q: "Name something you'd find at a beach.", t: [
+        "Sand,Water|Ocean|Sea|Waves,Sun,Seashells|Shells|Shell,Towel",
+        "Beach Umbrella|Umbrella,Sunscreen,Crab,Seagull|Seagulls,Sandcastle,Surfboard,Bucket,Shovel|Spade,Sunglasses,Swimsuit|Bathing Suit,Lifeguard,Beach Chair|Chair,Rocks,Boat,Beach Ball|Ball,Seaweed|Kelp",
+        "Starfish,Jellyfish,Driftwood,Flip Flops|Sandals,Cooler,Tide Pool|Tidepool,Pier,Sand Dunes|Dunes,Lighthouse,Sun Hat|Hat,Kite,Snorkel,Frisbee,Sand Dollar,Hermit Crab,Pebbles,Boogie Board|Bodyboard,Bonfire|Fire Pit",
+        "Sea Glass|Beach Glass,Tar,Buoy,Flotsam,Jetsam,Sandpiper|Sandpipers,Sea Foam|Seafoam,Groyne|Groynes,Dune Grass|Beach Grass,Message in a Bottle,Windbreak,Metal Detector,Tide,Horseshoe Crab,Sand Flea|Sand Fleas,Mermaid's Purse,Cuttlebone,Plastic,Litter|Trash,Coconut,Palm Tree|Palm Trees,Hammock,Volleyball Net|Volleyball,Lifeguard Tower|Lifeguard Stand,Sea Wall,Breakwater,Shipwreck,Tentacle,Salt,Pelican,Sandbar,Kelp Forest,Cabana,Tiki Bar,Popsicle,Paddleboard,Kayak,Jet Ski"
+      ]},
+      { q: "Name a dog breed.", t: [
+        "Labrador|Lab|Labrador Retriever,Golden Retriever|Golden,Poodle,Bulldog,German Shepherd",
+        "Beagle,Chihuahua,Husky|Siberian Husky,Pug,Rottweiler,Dachshund|Wiener Dog,Boxer,Corgi|Welsh Corgi,Dalmatian,Great Dane,Pit Bull|Pitbull,Doberman|Dobermann,Shih Tzu,Border Collie,French Bulldog",
+        "Pomeranian,Greyhound,Saint Bernard|St Bernard,Collie,Cocker Spaniel|Spaniel,Yorkshire Terrier|Yorkie,Maltese,Basset Hound,Bloodhound,Akita,Mastiff,Australian Shepherd,Alaskan Malamute|Malamute,Bernese Mountain Dog,Samoyed,Shiba Inu,Whippet,Schnauzer,Pointer,Weimaraner,Havanese,Jack Russell Terrier|Jack Russell,Boston Terrier",
+        "Basenji,Borzoi,Vizsla,Affenpinscher,Bichon Frise|Bichon,Newfoundland,Afghan Hound,Saluki,Komondor,Puli,Tibetan Mastiff,Xoloitzcuintli,Norwegian Elkhound,Pekingese|Pekinese,Lhasa Apso,Papillon,Schipperke,Rhodesian Ridgeback,Irish Wolfhound,Airedale Terrier|Airedale,Bull Terrier,Chow Chow|Chow,Shar Pei,Bullmastiff,Otterhound,Leonberger,Kuvasz,Plott Hound,Coonhound,Pharaoh Hound,Cairn Terrier,West Highland Terrier|Westie,Scottish Terrier|Scottie,Brittany,Keeshond,Finnish Spitz,Sloughi,Azawakh,Löwchen|Lowchen,Bouvier des Flandres,Briard,Beauceron,Catahoula,Dingo,Kelpie,Lagotto Romagnolo,Nova Scotia Duck Tolling Retriever,Tosa,Pumi,Mudi"
+      ]},
+      { q: "Name a vegetable.", t: [
+        "Carrot,Broccoli,Potato,Tomato,Onion",
+        "Lettuce,Spinach,Corn,Peas|Pea,Cucumber,Celery,Cabbage,Cauliflower,Bell Pepper|Pepper,Garlic,Mushroom,Green Beans|Green Bean,Sweet Potato,Zucchini",
+        "Asparagus,Beet|Beets|Beetroot,Kale,Radish,Eggplant|Aubergine,Squash,Pumpkin,Turnip,Brussels Sprouts|Brussel Sprouts,Leek,Artichoke,Bok Choy|Pak Choi,Parsnip,Yam,Okra,Arugula|Rocket,Shallot,Scallion|Green Onion|Spring Onion,Edamame,Butternut Squash,Swiss Chard|Chard",
+        "Kohlrabi,Fennel,Rutabaga|Swede,Celeriac|Celery Root,Jicama,Daikon,Endive,Escarole,Radicchio,Collard Greens|Collards|Collard,Mustard Greens,Watercress,Taro,Cassava|Yuca,Bamboo Shoots,Burdock,Salsify,Rhubarb,Horseradish,Fiddlehead|Fiddleheads,Nopales|Nopal,Lotus Root,Jerusalem Artichoke|Sunchoke,Romanesco,Tatsoi,Mizuna,Microgreens,Samphire,Ramps,Cardoon,Chicory,Lima Beans,Black Salsify,Chayote,Moringa,Purslane,Sorrel,Dandelion Greens"
+      ]},
+      { q: "Name a famous scientist.", t: [
+        "Einstein|Albert Einstein,Newton|Isaac Newton,Darwin|Charles Darwin,Curie|Marie Curie,Galileo|Galileo Galilei",
+        "Tesla|Nikola Tesla,Hawking|Stephen Hawking,Pasteur|Louis Pasteur,Edison|Thomas Edison,Copernicus,Freud|Sigmund Freud,Faraday|Michael Faraday,Bohr|Niels Bohr,Kepler|Johannes Kepler,Mendel|Gregor Mendel,Feynman|Richard Feynman",
+        "Oppenheimer|J Robert Oppenheimer,Planck|Max Planck,Heisenberg|Werner Heisenberg,Schrodinger|Erwin Schrodinger,Turing|Alan Turing,Ada Lovelace|Lovelace,Fleming|Alexander Fleming,Hubble|Edwin Hubble,Carl Sagan|Sagan,Maxwell|James Clerk Maxwell,Rutherford|Ernest Rutherford,Dalton|John Dalton,Mendeleev|Dmitri Mendeleev,Lavoisier,Volta|Alessandro Volta,Pavlov|Ivan Pavlov,Linnaeus|Carl Linnaeus,Jane Goodall|Goodall,Neil deGrasse Tyson|Tyson,Benjamin Franklin|Franklin,Hooke|Robert Hooke",
+        "Rosalind Franklin,Lise Meitner|Meitner,Barbara McClintock|McClintock,Chien-Shiung Wu|Chien Shiung Wu,Emmy Noether|Noether,Hypatia,Avogadro|Amedeo Avogadro,Robert Boyle|Boyle,Ampere|Andre-Marie Ampere,Ohm|Georg Ohm,Joule|James Prescott Joule,Kelvin|Lord Kelvin,Hertz|Heinrich Hertz,Bunsen|Robert Bunsen,Chadwick|James Chadwick,Fermi|Enrico Fermi,Dirac|Paul Dirac,Max Born,Pauli|Wolfgang Pauli,Peter Higgs|Higgs,Lemaitre|Georges Lemaitre,Cavendish|Henry Cavendish,Priestley|Joseph Priestley,Humboldt|Alexander von Humboldt,Wegener|Alfred Wegener,Lyell|Charles Lyell,Dorothy Hodgkin|Hodgkin,Cecilia Payne,Henrietta Leavitt|Leavitt,Subrahmanyan Chandrasekhar|Chandrasekhar,Srinivasa Ramanujan|Ramanujan,Lynn Margulis|Margulis,Katherine Johnson,Jocelyn Bell Burnell|Bell Burnell,Tu Youyou,Mae Jemison,Ibn al-Haytham|Alhazen"
+      ]},
+      { q: "Name a country in Asia.", t: [
+        "China,Japan,India,South Korea|Korea,Thailand",
+        "Vietnam,Indonesia,Philippines,Pakistan,Malaysia,Singapore,North Korea,Saudi Arabia,Iran,Iraq,Israel,Russia,Turkey",
+        "Nepal,Bangladesh,Sri Lanka,Mongolia,Cambodia,Laos,Myanmar|Burma,Afghanistan,Taiwan,United Arab Emirates|UAE,Qatar,Kuwait,Jordan,Lebanon,Syria,Yemen,Oman,Kazakhstan,Uzbekistan,Bhutan",
+        "Maldives,Brunei,East Timor|Timor-Leste|Timor Leste,Tajikistan,Kyrgyzstan,Turkmenistan,Armenia,Azerbaijan,Georgia,Bahrain,Palestine"
+      ]},
+      { q: "Name a type of cheese.", t: [
+        "Cheddar,Mozzarella,Swiss,Parmesan|Parmigiano|Parmigiano Reggiano,Brie",
+        "Gouda,Feta,Provolone,Blue Cheese|Bleu Cheese,Cream Cheese,Cottage Cheese,American Cheese|American,Colby,Monterey Jack|Pepper Jack,Havarti,Goat Cheese|Chevre,Ricotta,Camembert,Gruyere",
+        "Gorgonzola,Muenster|Munster,Edam,Halloumi,Manchego,Asiago,Roquefort,Stilton,Emmental|Emmentaler,Paneer,Mascarpone,Pecorino|Pecorino Romano,Fontina,Burrata,Queso Fresco,Cotija,String Cheese,Colby Jack,Limburger,Jarlsberg,Boursin",
+        "Raclette,Comte,Taleggio,Epoisses,Appenzeller,Cambozola,Wensleydale,Red Leicester|Leicester,Double Gloucester,Caerphilly,Port Salut,Reblochon,Tilsit,Quark,Cheese Curds|Curds,Oaxaca,Gjetost|Brunost,Vacherin,Mimolette,Ossau-Iraty,Humboldt Fog,Bocconcini,Scamorza,Caciocavallo,Stracchino,Sapsago,Cantal,Morbier,Brillat-Savarin,Saint-Nectaire,Livarot,Pont-l'Eveque,Tete de Moine,Beaufort,Idiazabal,Mahon,Cabrales,Kasseri,Kefalotyri,Graviera,Labneh,Cotswold,Lancashire,Cashel Blue,Dubliner,Gruyère"
+      ]},
+      { q: "Name a famous painter or artist.", t: [
+        "Picasso|Pablo Picasso,Van Gogh|Vincent van Gogh,Leonardo da Vinci|Da Vinci|Leonardo,Monet|Claude Monet,Michelangelo",
+        "Rembrandt,Salvador Dali|Dali,Andy Warhol|Warhol,Matisse|Henri Matisse,Frida Kahlo|Kahlo,Edvard Munch|Munch,Jackson Pollock|Pollock,Gustav Klimt|Klimt",
+        "Rubens,Renoir,Manet,Cezanne,Gauguin,Raphael,Botticelli,Vermeer,Goya,Degas,Magritte,Banksy,Basquiat,Hokusai,Mondrian,Rothko,Georgia O'Keeffe|O'Keeffe,Edward Hopper|Hopper,Kandinsky,Joan Miro|Miro,J M W Turner|Turner,Constable|John Constable,Caravaggio,Titian",
+        "Hieronymus Bosch|Bosch,Pieter Bruegel|Bruegel|Brueghel,El Greco|Greco,Velazquez|Diego Velazquez,Albrecht Durer|Durer,Holbein,Marc Chagall|Chagall,Paul Klee|Klee,Modigliani,Georges Seurat|Seurat,Pissarro,Toulouse-Lautrec|Toulouse Lautrec,Mary Cassatt|Cassatt,Diego Rivera|Rivera,David Hockney|Hockney,Roy Lichtenstein|Lichtenstein,Keith Haring|Haring,Yayoi Kusama|Kusama,Ai Weiwei,Whistler,John Singer Sargent|Sargent,Frans Hals|Hals,Artemisia Gentileschi|Gentileschi,Giotto,Fra Angelico,Piero della Francesca,Tintoretto,Veronese,Canaletto,Fragonard,Watteau,David|Jacques-Louis David,Ingres,Delacroix,Gericault,Courbet,Millet,Corot,Redon,Munch,Schiele|Egon Schiele,Kokoschka,Beckmann,Otto Dix|Dix,Kirchner,Marc|Franz Marc,Macke,Ernst|Max Ernst,Duchamp|Marcel Duchamp,Man Ray,Leger,Braque|Georges Braque,Gris|Juan Gris,Tamara de Lempicka|Lempicka,Remedios Varo|Varo,Leonora Carrington|Carrington,Wifredo Lam|Lam,Botero|Fernando Botero,Tamayo,Orozco,Siqueiros,Hiroshige,Utamaro,Takashi Murakami|Murakami,Jeff Koons|Koons,Damien Hirst|Hirst,Lucian Freud,Francis Bacon|Bacon,Bridget Riley|Riley,Gerhard Richter|Richter,Anselm Kiefer|Kiefer,Cy Twombly|Twombly,Willem de Kooning|de Kooning,Franz Kline|Kline,Mark Rothko,Barnett Newman|Newman,Helen Frankenthaler|Frankenthaler,Jasper Johns|Johns,Robert Rauschenberg|Rauschenberg,Edward Burne-Jones|Burne-Jones,Dante Gabriel Rossetti|Rossetti,John Everett Millais|Millais,Alphonse Mucha|Mucha,Aubrey Beardsley|Beardsley"
+      ]},
+      { q: "Name a type of bird.", t: [
+        "Eagle,Owl,Robin,Penguin,Parrot",
+        "Duck,Crow,Sparrow,Hawk,Pigeon,Seagull|Gull,Flamingo,Swan,Goose,Chicken,Blue Jay|Bluejay,Cardinal,Hummingbird,Ostrich,Peacock,Woodpecker",
+        "Falcon,Pelican,Toucan,Turkey,Vulture,Raven,Heron,Crane,Stork,Kiwi,Cockatoo,Albatross,Finch,Canary,Magpie,Kingfisher,Puffin,Osprey,Condor,Emu,Dove,Quail,Pheasant,Cuckoo,Loon,Bald Eagle",
+        "Kookaburra,Shoebill,Cassowary,Hoopoe,Nuthatch,Wren,Starling,Oriole,Tanager,Grouse,Bittern,Lapwing|Peewit,Plover,Sandpiper,Avocet,Curlew,Godwit,Ibis,Spoonbill,Frigatebird|Frigate Bird,Gannet,Cormorant,Shearwater,Petrel,Tern,Skua,Guillemot,Nightjar,Swift,Swallow,Martin,Warbler,Thrush,Nightingale,Lark|Skylark,Bulbul,Weaver,Bowerbird,Lyrebird,Quetzal,Trogon,Macaw,Lorikeet,Budgie|Budgerigar,Cockatiel,Hornbill,Roadrunner,Ptarmigan,Capercaillie,Kestrel,Harrier,Secretary Bird,Kakapo,Takahe,Dodo,Jay,Jackdaw,Rook,Chough,Dipper,Pipit,Wagtail,Bunting,Siskin,Linnet,Redpoll,Crossbill,Bullfinch,Chaffinch,Goldfinch,Dunnock,Redstart,Wheatear,Stonechat,Whinchat,Blackbird,Fieldfare,Redwing,Waxwing,Treecreeper,Goldcrest,Firecrest,Nightingale,Bluethroat,Reed Warbler,Tit,Chickadee,Kinglet,Junco,Towhee,Grosbeak,Meadowlark,Bobolink,Grackle,Cowbird,Phoebe,Kingbird,Vireo,Veery"
+      ]},
+      { q: "Name a Greek or Roman god or goddess.", t: [
+        "Zeus,Poseidon,Athena,Apollo,Hades",
+        "Aphrodite,Ares,Hermes,Artemis,Hera,Dionysus,Hephaestus,Demeter,Jupiter,Mars,Venus,Neptune,Minerva,Juno,Mercury,Cupid|Eros",
+        "Persephone,Hestia,Pan,Hecate,Nike,Saturn|Cronus|Kronos,Vulcan,Diana,Bacchus,Pluto,Ceres,Vesta,Janus,Hypnos,Nemesis,Thanatos,Helios,Selene,Gaia,Uranus|Ouranos,Rhea,Atlas,Prometheus,Morpheus,Iris",
+        "Eris,Tyche,Nyx,Erebus,Tartarus,Chaos,Hebe,Asclepius|Aesculapius,Aeolus,Boreas,Zephyrus,Eos|Aurora,Hyperion,Oceanus,Tethys,Themis,Mnemosyne,Phoebe,Metis,Leto,Eileithyia,Enyo,Ate,Harmonia,Psyche,Priapus,Pomona,Flora,Faunus,Bellona,Fortuna,Victoria,Sol,Luna,Terminus,Vertumnus,Notus,Eurus,Astraeus,Pallas,Perses,Koios|Coeus,Crius,Iapetus,Epimetheus,Menoetius,Dione,Theia,Clymene,Styx,Nereus,Proteus,Triton,Amphitrite,Thetis,Galatea,Leucothea,Ino,Palaemon,Glaucus,Hygieia,Panacea,Iaso,Aceso,Aegle,Eirene,Dike,Eunomia,Aglaia,Euphrosyne,Thalia,Calliope,Clio,Erato,Euterpe,Melpomene,Polyhymnia,Terpsichore,Urania"
+      ]},
+      { q: "Name a type of pasta.", t: [
+        "Spaghetti,Penne,Macaroni,Lasagna|Lasagne,Fettuccine|Fettuccini|Fettucine",
+        "Ravioli,Linguine|Linguini,Rigatoni,Fusilli,Tortellini,Angel Hair|Capellini,Farfalle|Bow Tie|Bowtie,Rotini,Ziti,Shells|Shell|Conchiglie,Orzo,Gnocchi",
+        "Tagliatelle,Pappardelle,Cannelloni,Manicotti,Orecchiette,Cavatappi,Bucatini,Vermicelli,Ditalini,Cavatelli,Rotelle|Wagon Wheels|Wagon Wheel,Paccheri,Radiatori,Gemelli,Campanelle,Tortelloni,Agnolotti",
+        "Trofie,Strozzapreti,Casarecce,Mafalde,Maltagliati,Fregola|Fregula,Lumache,Anelli,Mezzelune,Culurgiones,Pici,Bigoli,Tagliolini,Garganelli,Spaghettini,Stelline,Acini di Pepe,Bavette,Busiate,Calamarata,Creste di Gallo,Fideo,Cappelletti,Caramelle,Fiori,Fusilli Bucati,Lasagnette,Mostaccioli,Pastina,Pizzoccheri,Quadrefiore,Reginette,Sagnarelli,Scialatielli,Spaghettoni,Tripoline,Tortiglioni,Ruote,Penne Rigate,Sedani,Torchio,Cencioni,Corzetti,Croxetti,Gigli,Occhi di Lupo,Pasta Alla Chitarra|Tonnarelli|Spaghetti alla Chitarra,Pizzoccheri"
+      ]},
+      { q: "Name a famous landmark.", t: [
+        "Eiffel Tower,Statue of Liberty,Great Wall of China|Great Wall,Big Ben,Colosseum",
+        "Pyramids of Giza|Pyramids|Pyramid|Great Pyramid,Taj Mahal,Golden Gate Bridge,Leaning Tower of Pisa|Tower of Pisa,Stonehenge,Mount Rushmore,Sydney Opera House|Opera House,CN Tower,Empire State Building,Machu Picchu,Christ the Redeemer,Buckingham Palace,White House",
+        "Acropolis|Parthenon,Brooklyn Bridge,Tower Bridge,London Bridge,Angkor Wat,Petra,Sagrada Familia,Burj Khalifa,Space Needle,Arc de Triomphe,Notre Dame|Notre-Dame,Niagara Falls,Grand Canyon,Times Square,Louvre,Forbidden City,Kremlin|Red Square,Brandenburg Gate,Hagia Sophia,Alhambra",
+        "Chichen Itza,Easter Island|Moai,Uluru|Ayers Rock,Mount Fuji|Fuji,Neuschwanstein,Palace of Versailles|Versailles,Tower of London,Edinburgh Castle,Blue Mosque,Kinkaku-ji|Golden Pavilion,Burj Al Arab,Petronas Towers|Petronas Twin Towers,Tokyo Tower,Tokyo Skytree,Shanghai Tower,Oriental Pearl Tower,Gateway Arch,Hoover Dam,Great Sphinx|Sphinx,Abu Simbel,Borobudur,Potala Palace,Sigiriya,Bagan,St Basil's Cathedral|Saint Basil's Cathedral|St Basils|Saint Basils,Charles Bridge,Rialto Bridge,Bridge of Sighs,Pont du Gard,Ponte Vecchio,Atomium,Giant's Causeway,Victoria Falls,Table Mountain,Sugarloaf Mountain,Cristo Redentor,Iguazu Falls,Angel Falls,Ha Long Bay,Zhangjiajie,Terracotta Army,Leshan Giant Buddha,Lotus Temple,Qutub Minar,Red Fort,Hawa Mahal,Amber Fort,Golden Temple,Mysore Palace,Meenakshi Temple,Konark Sun Temple,Ajanta Caves,Ellora Caves"
+      ]},
+      { q: "Name something that has wheels.", t: [
+        "Car,Bike|Bicycle,Truck,Bus,Skateboard",
+        "Wagon,Train,Motorcycle|Motorbike,Scooter,Wheelchair,Shopping Cart|Cart,Roller Skates|Rollerblades|Skates,Airplane|Plane,Tractor,Stroller|Pram,Wheelbarrow",
+        "Unicycle,Tricycle,Go-Kart|Go Kart|Kart,Suitcase|Luggage,Office Chair,Tank,Golf Cart,Segway,Forklift,Bulldozer,Cement Mixer|Concrete Mixer,Ambulance,Fire Truck,Trolley|Tram|Streetcar,Roller Coaster,Ferris Wheel,Lawn Mower|Lawnmower",
+        "Rickshaw,Chariot,Penny Farthing|Penny-Farthing,Hand Truck|Dolly,Gurney,Hospital Bed,Caster|Castor|Casters|Castors,Spinning Wheel,Potter's Wheel|Potters Wheel,Hamster Wheel,Lunar Rover|Moon Buggy|Rover,Mars Rover,Hot Dog Cart,ATV|Quad Bike|Four Wheeler,Dune Buggy,Monster Truck,Tuk-Tuk|Tuk Tuk,Walker|Rollator,Baby Walker,Stagecoach|Coach,Carriage,Gun Carriage,Cannon,Steam Roller|Road Roller,Excavator,Crane,Garbage Truck|Dump Truck,Tow Truck,Zamboni,Street Sweeper,Snowmobile,Rolling Pin,Treadmill,Rolling Stock,Handcart,Pushcart,Sedan Chair,Velocipede,Hoverboard,Recumbent Bike|Recumbent,Tandem Bike|Tandem,BMX,Mountain Bike,Unicycle,Wheelie Bin|Wheelie Bins"
+      ]}
+    ];
+
+    /* ---------- answer matching ---------- */
+    function norm(s) {
+      s = String(s).toLowerCase();
+      if (s.normalize) s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      s = s.replace(/&/g, ' and ').replace(/['’`]/g, '').replace(/[^a-z0-9+# ]+/g, ' ');
+      s = s.replace(/\s+/g, ' ').trim();
+      return s.replace(/^(the|a|an) /, '');
+    }
+
+    function lev(a, b) {
+      var m = a.length, n = b.length, i, j, prev = [], cur;
+      for (j = 0; j <= n; j++) prev[j] = j;
+      for (i = 1; i <= m; i++) {
+        cur = [i];
+        for (j = 1; j <= n; j++) {
+          cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+        }
+        prev = cur;
+      }
+      return prev[n];
+    }
+
+    // build lookup tables
+    BANK.forEach(function (p) {
+      p.map = Object.create(null);
+      p.labels = [[], [], [], []];
+      p.t.forEach(function (str, tier) {
+        str.split(',').forEach(function (item) {
+          var aliases = item.split('|');
+          var label = aliases[0].trim();
+          if (!label) return;
+          var added = false;
+          aliases.forEach(function (al) {
+            var key = norm(al);
+            if (key && !(key in p.map)) { p.map[key] = { tier: tier, label: label }; added = true; }
+          });
+          // only suggest a label as a "rarer idea" if it actually lives in this tier
+          if (added && !(norm(label) in p.map && p.map[norm(label)].tier !== tier)) p.labels[tier].push(label);
+        });
+      });
+    });
+
+    function lookup(p, raw) {
+      var n = norm(raw);
+      if (!n) return null;
+      var tries = [n];
+      if (n.length > 3 && /s$/.test(n)) tries.push(n.slice(0, -1));
+      if (n.length > 4 && /es$/.test(n)) tries.push(n.slice(0, -2));
+      for (var i = 0; i < tries.length; i++) {
+        if (tries[i] in p.map) return p.map[tries[i]];
+      }
+      if (n.length >= 5) {
+        var max = n.length >= 9 ? 2 : 1, best = null, bd = 99;
+        for (var k in p.map) {
+          if (Math.abs(k.length - n.length) > max) continue;
+          var d = lev(k, n);
+          if (d <= max && d < bd) { bd = d; best = p.map[k]; }
+        }
+        if (best) return best;
+      }
+      return null;
+    }
+
+    /* ---------- helpers ---------- */
+    function shuffle(a) {
+      a = a.slice();
+      for (var i = a.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = a[i]; a[i] = a[j]; a[j] = t;
+      }
+      return a;
+    }
+    function el(tag, cls, text) {
+      var e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+    function $(id) { return document.getElementById(id); }
+
+    function rarerIdeas(p, hit) {
+      var pool = [], from = hit ? hit.tier + 1 : 2;
+      for (var t = from; t < 4; t++) pool = pool.concat(p.labels[t]);
+      return shuffle(pool).slice(0, 3);
+    }
+
+    /* ---------- elements ---------- */
+    var intro = $('intro'), play = $('play'), resultsEl = $('results');
+    var randBtn = $('randBtn'), startBtn = $('startBtn'), againBtn = $('againBtn'), nextBtn = $('nextBtn');
+    var introMsg = $('introMsg'), qn = $('qn'), scoreEl = $('score');
+    var bar = $('bar'), barFill = $('barFill'), secsEl = $('secs');
+    var promptEl = $('prompt'), form = $('form'), input = $('answer'), submitBtn = $('submitBtn');
+    var msg = $('msg'), reveal = $('reveal'), revealMain = $('revealMain'), revealHint = $('revealHint');
+    var finalScore = $('finalScore'), rankEl = $('rank'), bestEl = $('best'), resList = $('resList');
+    var live = $('live');
+
+    /* ---------- game state ---------- */
+    var deck = [];
+    var set = [];
+    var setNumber = 0;
+    var idx = 0, score = 0, results = [];
+    var answered = false, deadline = 0, timerId = null, warned10 = false, warned5 = false;
+
+    function drawSet() {
+      if (deck.length < COUNT) {
+        deck = shuffle(BANK.map(function (_, i) { return i; }));
+      }
+      return deck.splice(0, COUNT).map(function (i) { return BANK[i]; });
+    }
+
+    function show(mode) {
+      intro.hidden = mode !== 'intro';
+      play.hidden = mode !== 'play';
+      resultsEl.hidden = mode !== 'results';
+      randBtn.disabled = mode === 'play';
+      randBtn.title = mode === 'play'
+        ? 'Finish this round first, then randomize for 7 new questions'
+        : 'Loads a brand new set of 7 questions';
+    }
+
+    function randomize() {
+      clearInterval(timerId);
+      set = drawSet();
+      setNumber++;
+      introMsg.textContent = 'Set #' + setNumber + ' is loaded: 7 brand new questions. Good luck!';
+      show('intro');
+      $('introTitle').focus();
+      live.textContent = 'New set of 7 questions loaded. Press Start round when ready.';
+    }
+
+    function startRound() {
+      score = 0; idx = -1; results = [];
+      scoreEl.textContent = '0';
+      show('play');
+      next();
+    }
+
+    function next() {
+      idx++;
+      if (idx >= COUNT) { showResults(); return; }
+      var p = set[idx];
+      answered = false;
+      qn.textContent = String(idx + 1);
+      promptEl.textContent = p.q;
+      input.value = '';
+      input.disabled = false;
+      submitBtn.disabled = false;
+      reveal.hidden = true;
+      msg.textContent = '';
+      input.focus();
+      startTimer();
+    }
+
+    function startTimer() {
+      clearInterval(timerId);
+      deadline = performance.now() + SECONDS * 1000;
+      warned10 = warned5 = false;
+      tick();
+      timerId = setInterval(tick, 100);
+    }
+
+    function tick() {
+      var rem = Math.max(0, deadline - performance.now());
+      secsEl.textContent = String(Math.ceil(rem / 1000));
+      barFill.style.width = (rem / (SECONDS * 1000) * 100) + '%';
+      bar.classList.toggle('warn', rem <= 5000);
+      if (rem <= 10000 && !warned10) { warned10 = true; live.textContent = '10 seconds left'; }
+      if (rem <= 5000 && !warned5) { warned5 = true; live.textContent = '5 seconds left'; }
+      if (rem <= 0) timeUp();
+    }
+
+    function timeUp() {
+      if (answered) return;
+      clearInterval(timerId);
+      var p = set[idx];
+      var raw = input.value.trim();
+      var hit = raw ? lookup(p, raw) : null;
+      finish(raw, hit, true);
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (answered) return;
+      var p = set[idx];
+      var raw = input.value.trim();
+      if (!raw) { msg.textContent = 'Type an answer first.'; return; }
+      var hit = lookup(p, raw);
+      if (!hit) {
+        msg.textContent = "Hmm, \"" + raw + "\" isn't in my list for this one. Try another answer!";
+        input.select();
+        return;
+      }
+      clearInterval(timerId);
+      finish(raw, hit, false);
+    });
+
+    function finish(raw, hit, timedOut) {
+      answered = true;
+      clearInterval(timerId);
+      input.disabled = true;
+      submitBtn.disabled = true;
+      var p = set[idx];
+      var pts = hit ? TIERS[hit.tier].pts : 0;
+      score += pts;
+      scoreEl.textContent = String(score);
+      var ideas = rarerIdeas(p, hit);
+      results.push({ q: p.q, raw: raw, hit: hit, pts: pts, ideas: ideas, timedOut: timedOut });
+
+      revealMain.textContent = '';
+      var line;
+      if (hit) {
+        line = (timedOut ? "Time's up, but your typed answer counted! " : '') +
+               '"' + hit.label + '" is ' + TIERS[hit.tier].name + ': +' + pts + ' points.';
+        revealMain.appendChild(el('span', 'badge ' + TIERS[hit.tier].cls, TIERS[hit.tier].name));
+        revealMain.appendChild(document.createTextNode(' ' + (timedOut ? "Time's up, but your answer counted! " : '') + '"' + hit.label + '" earns +' + pts + ' points.'));
+      } else {
+        line = "Time's up! No points this time.";
+        revealMain.textContent = line;
+      }
+      revealHint.textContent = ideas.length ? 'Rarer answers you could have tried: ' + ideas.join(', ') + '.' : 'You found the rarest tier. Nice!';
+      msg.textContent = line;
+      nextBtn.textContent = idx === COUNT - 1 ? 'See results' : 'Next question';
+      reveal.hidden = false;
+      nextBtn.focus();
+    }
+
+    function rankFor(s) {
+      if (s < 150) return 'Crowd Pleaser';
+      if (s < 300) return 'Curious Mind';
+      if (s < 450) return 'Deep Thinker';
+      if (s < 600) return 'Trivia Detective';
+      return 'Rare Gem Hunter';
+    }
+
+    function showResults() {
+      clearInterval(timerId);
+      finalScore.textContent = String(score);
+      rankEl.textContent = rankFor(score);
+
+      var best = 0;
+      try {
+        best = parseInt(localStorage.getItem('rarelyRightBest') || '0', 10) || 0;
+        if (score > best) { best = score; localStorage.setItem('rarelyRightBest', String(best)); }
+      } catch (e) { best = Math.max(best, score); }
+      bestEl.textContent = '(best on this device: ' + best + ')';
+
+      resList.textContent = '';
+      results.forEach(function (r) {
+        var li = el('li');
+        li.appendChild(el('div', 'rq', r.q));
+        var a = el('div');
+        if (r.hit) {
+          a.appendChild(document.createTextNode('Your answer: ' + r.hit.label + ' '));
+          a.appendChild(el('span', 'badge ' + TIERS[r.hit.tier].cls, TIERS[r.hit.tier].name));
+          a.appendChild(document.createTextNode(' +' + r.pts));
+        } else {
+          a.textContent = 'No valid answer. +0';
+        }
+        li.appendChild(a);
+        if (r.ideas.length) {
+          li.appendChild(el('div', 'hint', 'Rarer ideas: ' + r.ideas.join(', ')));
+        }
+        resList.appendChild(li);
+      });
+
+      show('results');
+      $('resTitle').focus();
+      live.textContent = 'Round complete. You scored ' + score + ' out of 700. Rank: ' + rankFor(score) + '.';
+    }
+
+    randBtn.addEventListener('click', randomize);
+    againBtn.addEventListener('click', randomize);
+    startBtn.addEventListener('click', startRound);
+    nextBtn.addEventListener('click', next);
+
+    randomize();
+  })();
+  </script>
+</body>
+</html>
