@@ -1,0 +1,2377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NEON//ARCADE — Multi-Game Hub</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js for MiniCraft 3D Voxel Sandbox -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Orbitron & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@600;700;900&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --neon-cyan: #00f3ff;
+      --neon-pink: #ff007f;
+      --neon-purple: #a855f7;
+      --neon-green: #10b981;
+      --bg-dark: #090b10;
+      --panel-dark: #111520;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-dark);
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    .font-arcade {
+      font-family: 'Orbitron', sans-serif;
+    }
+
+    /* Subtle animated grid background */
+    .cyber-grid {
+      background-image: 
+        linear-gradient(to right, rgba(0, 243, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 243, 255, 0.04) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    /* Custom Scrollbar for sidebar on small heights */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090b10;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+
+    /* Neon Glow Utilities */
+    .glow-cyan {
+      box-shadow: 0 0 15px rgba(0, 243, 255, 0.35), inset 0 0 8px rgba(0, 243, 255, 0.2);
+    }
+    .glow-pink {
+      box-shadow: 0 0 15px rgba(255, 0, 127, 0.35), inset 0 0 8px rgba(255, 0, 127, 0.2);
+    }
+    .text-glow-cyan {
+      text-shadow: 0 0 10px rgba(0, 243, 255, 0.65);
+    }
+    .text-glow-pink {
+      text-shadow: 0 0 10px rgba(255, 0, 127, 0.65);
+    }
+
+    /* Nav button active state */
+    .nav-btn.active {
+      background: linear-gradient(90deg, rgba(0, 243, 255, 0.16) 0%, rgba(168, 85, 247, 0.08) 100%);
+      border-color: #00f3ff;
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(0, 243, 255, 0.2);
+    }
+
+    /* Crosshair for MiniCraft */
+    #mc-crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 20;
+    }
+    #mc-crosshair::before,
+    #mc-crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
+    }
+    #mc-crosshair::before {
+      top: 8px;
+      left: 0;
+      width: 18px;
+      height: 2px;
+    }
+    #mc-crosshair::after {
+      top: 0;
+      left: 8px;
+      width: 2px;
+      height: 18px;
+    }
+
+    /* Hotbar slot styling */
+    .hotbar-slot {
+      transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .hotbar-slot.selected {
+      transform: translateY(-4px) scale(1.06);
+      border-color: #00f3ff;
+      box-shadow: 0 0 14px rgba(0, 243, 255, 0.65);
+    }
+
+    /* 2048 Tile Pop Animation */
+    @keyframes tilePop {
+      0% { transform: scale(0.7); opacity: 0.4; }
+      70% { transform: scale(1.06); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .tile-pop {
+      animation: tilePop 0.16s ease-out forwards;
+    }
+
+    canvas {
+      display: block;
+      outline: none;
+    }
+  </style>
+</head>
+<body class="flex flex-col md:flex-row h-screen w-screen overflow-hidden cyber-grid">
+
+  <!-- ==================== SIDEBAR / TOP NAVBAR ==================== -->
+  <aside class="w-full md:w-64 lg:w-72 bg-[#0d111a]/95 border-b md:border-b-0 md:border-r border-slate-800/90 flex flex-col justify-between shrink-0 z-30 backdrop-blur-md">
+    <!-- Brand Header -->
+    <div class="px-4 py-3 md:p-5 flex items-center justify-between md:block border-b border-slate-800/70">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-cyan-500/25">
+          <svg class="w-5 h-5 text-slate-950" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4-3c-.83 0-1.5-.67-1.5-1.5S18.67 9 19.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-arcade text-lg md:text-xl font-black tracking-wider bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
+            NEON//ARCADE
+          </h1>
+          <p class="hidden md:block text-[11px] text-slate-400 tracking-widest uppercase mt-0.5">5 Built-In Web Games</p>
+        </div>
+      </div>
+
+      <!-- Sound Toggle Button -->
+      <button id="sound-toggle-btn" title="Toggle Retro Synth SFX" class="md:mt-3 md:w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium text-cyan-300 transition cursor-pointer">
+        <span id="sound-icon">🔊</span>
+        <span id="sound-label" class="hidden sm:inline">SFX: ON</span>
+      </button>
+    </div>
+
+    <!-- Navigation Links -->
+    <nav id="game-nav" class="flex md:flex-col gap-1.5 p-2 md:p-3 overflow-x-auto md:overflow-y-auto flex-1">
+      <button data-game="minicraft" class="nav-btn active flex items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent text-left text-slate-300 hover:bg-slate-800/60 hover:text-white transition shrink-0 cursor-pointer">
+        <span class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-base">⛏️</span>
+        <div class="min-w-0">
+          <div class="font-arcade text-xs md:text-sm font-bold tracking-wide truncate">MiniCraft 3D</div>
+          <div class="hidden md:block text-[11px] text-slate-400 truncate">Voxel Sandbox • Three.js</div>
+        </div>
+      </button>
+
+      <button data-game="snake" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent text-left text-slate-300 hover:bg-slate-800/60 hover:text-white transition shrink-0 cursor-pointer">
+        <span class="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-base">🐍</span>
+        <div class="min-w-0">
+          <div class="font-arcade text-xs md:text-sm font-bold tracking-wide truncate">Neon Snake</div>
+          <div class="hidden md:block text-[11px] text-slate-400 truncate">Cyber Grid Arcade</div>
+        </div>
+      </button>
+
+      <button data-game="breaker" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent text-left text-slate-300 hover:bg-slate-800/60 hover:text-white transition shrink-0 cursor-pointer">
+        <span class="w-8 h-8 rounded-lg bg-pink-500/15 border border-pink-500/30 flex items-center justify-center text-base">🧱</span>
+        <div class="min-w-0">
+          <div class="font-arcade text-xs md:text-sm font-bold tracking-wide truncate">Brick Breaker</div>
+          <div class="hidden md:block text-[11px] text-slate-400 truncate">Retro Synth Paddle</div>
+        </div>
+      </button>
+
+      <button data-game="puzzle2048" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent text-left text-slate-300 hover:bg-slate-800/60 hover:text-white transition shrink-0 cursor-pointer">
+        <span class="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-base">🔢</span>
+        <div class="min-w-0">
+          <div class="font-arcade text-xs md:text-sm font-bold tracking-wide truncate">2048 Neon</div>
+          <div class="hidden md:block text-[11px] text-slate-400 truncate">Sliding Tile Puzzle</div>
+        </div>
+      </button>
+
+      <button data-game="defender" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent text-left text-slate-300 hover:bg-slate-800/60 hover:text-white transition shrink-0 cursor-pointer">
+        <span class="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-base">🚀</span>
+        <div class="min-w-0">
+          <div class="font-arcade text-xs md:text-sm font-bold tracking-wide truncate">Space Defender</div>
+          <div class="hidden md:block text-[11px] text-slate-400 truncate">Galactic Wave Shooter</div>
+        </div>
+      </button>
+    </nav>
+
+    <!-- Footer Status -->
+    <div class="hidden md:block p-4 border-t border-slate-800/80 text-[11px] text-slate-500">
+      <div class="flex items-center justify-between">
+        <span>ENGINE STATUS</span>
+        <span class="text-emerald-400 font-semibold flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> READY
+        </span>
+      </div>
+      <p class="mt-1.5 text-slate-400/80 leading-relaxed">
+        Instant switching with automatic resource & loop cleanup.
+      </p>
+    </div>
+  </aside>
+
+  <!-- ==================== MAIN GAME VIEWPORT ==================== -->
+  <main class="flex-1 flex flex-col h-full min-w-0 relative overflow-hidden">
+
+    <!-- Top Context Bar (Game Title, Stats & Controls Legend) -->
+    <header class="h-14 md:h-16 px-4 md:px-6 bg-[#0d111a]/85 border-b border-slate-800/80 flex items-center justify-between gap-3 shrink-0 backdrop-blur-md z-20">
+      <div class="flex items-center gap-3 min-w-0">
+        <h2 id="active-game-title" class="font-arcade text-base md:text-xl font-bold text-white tracking-wide truncate text-glow-cyan">
+          MINICRAFT 3D
+        </h2>
+        <span id="active-game-badge" class="hidden sm:inline-block px-2.5 py-0.5 rounded-full text-[10px] font-arcade uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+          VOXEL SANDBOX
+        </span>
+      </div>
+
+      <!-- Dynamic Live HUD Pills -->
+      <div id="hud-stats" class="flex items-center gap-2 md:gap-4 text-xs md:text-sm font-arcade">
+        <!-- Populated dynamically by active game -->
+      </div>
+    </header>
+
+    <!-- Game Stage Container -->
+    <div id="game-stage" class="flex-1 relative w-full h-full overflow-hidden flex items-center justify-center p-2 md:p-4">
+
+      <!-- =========================================================
+           1. MINICRAFT 3D (THREE.JS VOXEL SANDBOX)
+      ========================================================= -->
+      <section id="view-minicraft" class="game-view w-full h-full relative rounded-2xl overflow-hidden border border-slate-800 bg-sky-900/20 shadow-2xl">
+        <div id="mc-canvas-container" class="w-full h-full"></div>
+
+        <!-- Crosshair -->
+        <div id="mc-crosshair" class="hidden"></div>
+
+        <!-- Top-Left Live Info & Quick Regenerate -->
+        <div class="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2 pointer-events-auto">
+          <div class="px-3 py-1.5 rounded-xl bg-slate-950/75 backdrop-blur-md border border-slate-700/70 text-xs text-slate-200 flex items-center gap-3">
+            <span id="mc-coords" class="font-mono text-cyan-300">XYZ: 0, 12, 0</span>
+            <span class="text-slate-600">|</span>
+            <span id="mc-block-count" class="text-emerald-300">Blocks: 0</span>
+          </div>
+          <button id="mc-regen-btn" class="px-3 py-1.5 rounded-xl bg-emerald-600/85 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg transition cursor-pointer">
+            🌍 New World
+          </button>
+          <button id="mc-help-toggle" class="px-3 py-1.5 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer">
+            ⌨️ Controls
+          </button>
+        </div>
+
+        <!-- Floating Controls Legend (Collapsible) -->
+        <div id="mc-controls-card" class="hidden absolute top-14 left-3 z-20 w-72 p-3.5 rounded-2xl bg-slate-950/90 backdrop-blur-md border border-cyan-500/40 text-xs text-slate-300 shadow-2xl">
+          <div class="font-arcade text-cyan-300 font-bold mb-2 flex items-center justify-between">
+            <span>VOXEL CONTROLS</span>
+            <button id="mc-help-close" class="text-slate-400 hover:text-white cursor-pointer">✕</button>
+          </div>
+          <ul class="space-y-1.5 text-[11px]">
+            <li class="flex justify-between"><span class="text-slate-400">Move</span> <span class="font-mono text-white">W A S D</span></li>
+            <li class="flex justify-between"><span class="text-slate-400">Jump / Swim</span> <span class="font-mono text-white">SPACE</span></li>
+            <li class="flex justify-between"><span class="text-slate-400">Look Around</span> <span class="font-mono text-white">Mouse (Locked)</span></li>
+            <li class="flex justify-between"><span class="text-slate-400">Mine Block</span> <span class="font-mono text-pink-400">Left Click</span></li>
+            <li class="flex justify-between"><span class="text-slate-400">Place Block</span> <span class="font-mono text-emerald-400">Right Click / E</span></li>
+            <li class="flex justify-between"><span class="text-slate-400">Select Block</span> <span class="font-mono text-cyan-300">Keys 1 - 6 / Scroll</span></li>
+            <li class="flex justify-between"><span class="text-slate-400">Release Cursor</span> <span class="font-mono text-amber-300">ESC</span></li>
+          </ul>
+        </div>
+
+        <!-- Bottom Hotbar (1-6) -->
+        <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 pointer-events-auto">
+          <div id="mc-selected-name" class="px-3 py-0.5 rounded-full bg-slate-950/80 border border-slate-700/80 text-[11px] font-arcade tracking-wider text-cyan-300">
+            1 • GRASS BLOCK
+          </div>
+          <div id="mc-hotbar" class="flex items-center gap-1.5 sm:gap-2 p-2 rounded-2xl bg-slate-950/85 backdrop-blur-md border border-slate-700/90 shadow-2xl">
+            <!-- Slots 1-6 rendered via JS -->
+          </div>
+        </div>
+
+        <!-- Start / Resume Overlay (Pointer Lock Trigger) -->
+        <div id="mc-overlay" class="absolute inset-0 z-30 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+          <div class="max-w-md w-full p-6 rounded-3xl bg-slate-900/95 border border-cyan-500/40 glow-cyan">
+            <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-3xl">
+              ⛏️
+            </div>
+            <h3 class="font-arcade text-2xl font-black text-white tracking-wide mb-2">MINICRAFT 3D</h3>
+            <p class="text-xs sm:text-sm text-slate-300 mb-5 leading-relaxed">
+              Explore a procedurally generated 3D voxel island with trees, water, sand, stone, and caves. Mine resources and build anything!
+            </p>
+            <div class="grid grid-cols-2 gap-2 text-left text-[11px] bg-slate-950/80 p-3 rounded-xl border border-slate-800 mb-5">
+              <div><span class="text-cyan-400 font-bold">WASD:</span> Walk</div>
+              <div><span class="text-cyan-400 font-bold">SPACE:</span> Jump</div>
+              <div><span class="text-pink-400 font-bold">L-CLICK:</span> Mine</div>
+              <div><span class="text-emerald-400 font-bold">R-CLICK / E:</span> Place</div>
+              <div><span class="text-amber-400 font-bold">1 - 6:</span> Block Slot</div>
+              <div><span class="text-purple-400 font-bold">ESC:</span> Pause / Menu</div>
+            </div>
+            <button id="mc-play-btn" class="w-full py-3.5 px-6 rounded-xl font-arcade font-bold text-sm tracking-wider bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 shadow-lg shadow-cyan-500/25 transition transform hover:scale-[1.02] cursor-pointer">
+              ENTER WORLD
+            </button>
+            <p id="mc-lock-note" class="text-[11px] text-slate-400 mt-3">
+              Click to lock mouse look • Drag look also supported if pointer lock is restricted
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           2. NEON SNAKE
+      ========================================================= -->
+      <section id="view-snake" class="game-view hidden w-full h-full flex flex-col items-center justify-center gap-3">
+        <div class="relative w-full max-w-[540px] aspect-square max-h-[72vh] rounded-2xl overflow-hidden border border-cyan-500/40 bg-slate-950 shadow-2xl glow-cyan">
+          <canvas id="snake-canvas" class="w-full h-full"></canvas>
+
+          <!-- Overlay -->
+          <div id="snake-overlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10">
+            <div class="text-4xl mb-2">🐍</div>
+            <h3 id="snake-overlay-title" class="font-arcade text-2xl font-black text-cyan-400 text-glow-cyan mb-2">NEON SNAKE</h3>
+            <p id="snake-overlay-desc" class="text-xs sm:text-sm text-slate-300 max-w-xs mb-5">
+              Consume glowing energy orbs to grow longer and accelerate. Avoid walls and your own plasma tail!
+            </p>
+            <div class="flex flex-wrap justify-center gap-2 text-[11px] text-slate-400 mb-5">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">WASD / Arrows</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">Swipe on Touch</span>
+            </div>
+            <button id="snake-start-btn" class="px-8 py-3 rounded-xl font-arcade font-bold text-sm bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 hover:brightness-110 transition shadow-lg shadow-cyan-500/30 cursor-pointer">
+              START GAME
+            </button>
+          </div>
+        </div>
+
+        <!-- Mobile D-Pad & Legend -->
+        <div class="flex items-center justify-between w-full max-w-[540px] px-2 text-xs text-slate-400">
+          <span>Controls: <strong class="text-cyan-300">Arrow Keys / WASD</strong></span>
+          <div class="flex sm:hidden gap-1.5">
+            <button data-dir="UP" class="snake-dpad w-9 h-9 rounded-lg bg-slate-800 border border-slate-700 text-white font-bold">▲</button>
+            <button data-dir="LEFT" class="snake-dpad w-9 h-9 rounded-lg bg-slate-800 border border-slate-700 text-white font-bold">◀</button>
+            <button data-dir="DOWN" class="snake-dpad w-9 h-9 rounded-lg bg-slate-800 border border-slate-700 text-white font-bold">▼</button>
+            <button data-dir="RIGHT" class="snake-dpad w-9 h-9 rounded-lg bg-slate-800 border border-slate-700 text-white font-bold">▶</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           3. RETRO BRICK BREAKER
+      ========================================================= -->
+      <section id="view-breaker" class="game-view hidden w-full h-full flex flex-col items-center justify-center gap-3">
+        <div class="relative w-full max-w-[760px] h-full max-h-[75vh] rounded-2xl overflow-hidden border border-pink-500/40 bg-slate-950 shadow-2xl glow-pink">
+          <canvas id="breaker-canvas" class="w-full h-full"></canvas>
+
+          <!-- Overlay -->
+          <div id="breaker-overlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10">
+            <div class="text-4xl mb-2">🧱</div>
+            <h3 id="breaker-overlay-title" class="font-arcade text-2xl font-black text-pink-400 text-glow-pink mb-2">BRICK BREAKER</h3>
+            <p id="breaker-overlay-desc" class="text-xs sm:text-sm text-slate-300 max-w-sm mb-5">
+              Smash through neon brick formations! Catch falling power-ups for wide paddles, multi-balls, and bonus points.
+            </p>
+            <div class="flex flex-wrap justify-center gap-2 text-[11px] text-slate-400 mb-5">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">Mouse / Touch Slide</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">A/D or Left/Right</span>
+            </div>
+            <button id="breaker-start-btn" class="px-8 py-3 rounded-xl font-arcade font-bold text-sm bg-gradient-to-r from-pink-500 to-purple-500 text-white hover:brightness-110 transition shadow-lg shadow-pink-500/30 cursor-pointer">
+              LAUNCH BALL
+            </button>
+          </div>
+        </div>
+        <div class="w-full max-w-[760px] flex justify-between px-2 text-xs text-slate-400">
+          <span>Move: <strong class="text-pink-300">Mouse / Touch / A-D / Arrows</strong></span>
+          <span>Power-ups: <strong class="text-cyan-300">[W] Wide</strong> • <strong class="text-amber-300">[M] Multi-Ball</strong></span>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           4. 2048 SLIDING PUZZLE
+      ========================================================= -->
+      <section id="view-puzzle2048" class="game-view hidden w-full h-full flex flex-col items-center justify-center gap-4">
+        <div class="w-full max-w-[440px] flex items-center justify-between px-1">
+          <div class="text-xs text-slate-400">
+            Merge matching tiles to reach <strong class="text-amber-400 font-arcade">2048</strong>
+          </div>
+          <button id="p2048-restart-btn" class="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-arcade text-xs font-bold transition cursor-pointer">
+            ↻ NEW BOARD
+          </button>
+        </div>
+
+        <div id="p2048-board-wrapper" class="relative w-full max-w-[440px] aspect-square p-3 rounded-2xl bg-slate-900/95 border border-amber-500/40 shadow-2xl">
+          <!-- 4x4 Grid -->
+          <div id="p2048-grid" class="grid grid-cols-4 grid-rows-4 gap-2.5 w-full h-full">
+            <!-- 16 Cells rendered via JS -->
+          </div>
+
+          <!-- Game Over / Win Overlay -->
+          <div id="p2048-overlay" class="hidden absolute inset-0 rounded-2xl bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10">
+            <h3 id="p2048-overlay-title" class="font-arcade text-2xl font-black text-amber-400 mb-2">NO MORE MOVES</h3>
+            <p id="p2048-overlay-desc" class="text-sm text-slate-300 mb-5">Final Score: 0</p>
+            <div class="flex gap-3">
+              <button id="p2048-continue-btn" class="hidden px-5 py-2.5 rounded-xl font-arcade text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 cursor-pointer">
+                KEEP GOING
+              </button>
+              <button id="p2048-tryagain-btn" class="px-6 py-2.5 rounded-xl font-arcade text-xs font-bold bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 hover:brightness-110 cursor-pointer">
+                PLAY AGAIN
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="text-xs text-slate-400 text-center">
+          Controls: <strong class="text-amber-300">Arrow Keys / WASD</strong> or <strong class="text-amber-300">Swipe</strong> anywhere on the board
+        </div>
+      </section>
+
+      <!-- =========================================================
+           5. SPACE DEFENDER
+      ========================================================= -->
+      <section id="view-defender" class="game-view hidden w-full h-full flex flex-col items-center justify-center gap-3">
+        <div class="relative w-full max-w-[780px] h-full max-h-[75vh] rounded-2xl overflow-hidden border border-purple-500/40 bg-slate-950 shadow-2xl">
+          <canvas id="defender-canvas" class="w-full h-full"></canvas>
+
+          <!-- Overlay -->
+          <div id="defender-overlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10">
+            <div class="text-4xl mb-2">🚀</div>
+            <h3 id="defender-overlay-title" class="font-arcade text-2xl font-black text-purple-400 mb-2">SPACE DEFENDER</h3>
+            <p id="defender-overlay-desc" class="text-xs sm:text-sm text-slate-300 max-w-sm mb-5">
+              Defend the sector from incoming alien squadrons and asteroids! Blast enemy waves before they breach your hull.
+            </p>
+            <div class="flex flex-wrap justify-center gap-2 text-[11px] text-slate-400 mb-5">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">A/D or Left/Right: Fly</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">Space / Auto-Fire: Shoot</span>
+            </div>
+            <button id="defender-start-btn" class="px-8 py-3 rounded-xl font-arcade font-bold text-sm bg-gradient-to-r from-purple-500 to-cyan-400 text-slate-950 hover:brightness-110 transition shadow-lg shadow-purple-500/30 cursor-pointer">
+              LAUNCH STARFIGHTER
+            </button>
+          </div>
+        </div>
+        <div class="w-full max-w-[780px] flex justify-between px-2 text-xs text-slate-400">
+          <span>Controls: <strong class="text-purple-300">Arrows / A-D / Touch Drag</strong></span>
+          <span>Weapons: <strong class="text-cyan-300">Spacebar / Auto-Laser</strong></span>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    /**
+     * ============================================================================
+     * 0. WEB AUDIO RETRO SYNTHESIZER (Zero external audio files)
+     * ============================================================================
+     */
+    const SoundFX = (() => {
+      let ctx = null;
+      let enabled = true;
+
+      function ensureContext() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+      }
+
+      function playTone(freq, type = 'sine', duration = 0.08, volume = 0.08, slideFreq = null) {
+        if (!enabled) return;
+        try {
+          ensureContext();
+          if (!ctx) return;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, ctx.currentTime);
+          if (slideFreq) {
+            osc.frequency.exponentialRampToValueAtTime(slideFreq, ctx.currentTime + duration);
+          }
+          gain.gain.setValueAtTime(volume, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      return {
+        toggle() {
+          enabled = !enabled;
+          return enabled;
+        },
+        isEnabled: () => enabled,
+        click: () => playTone(520, 'triangle', 0.05, 0.06),
+        mine: () => playTone(160, 'square', 0.07, 0.07, 90),
+        place: () => playTone(320, 'triangle', 0.06, 0.07, 460),
+        eat: () => playTone(580, 'sine', 0.09, 0.08, 880),
+        bounce: () => playTone(440, 'triangle', 0.05, 0.06),
+        brick: () => playTone(660, 'square', 0.06, 0.06, 820),
+        laser: () => playTone(880, 'sawtooth', 0.08, 0.05, 220),
+        explosion: () => playTone(120, 'sawtooth', 0.22, 0.09, 40),
+        merge: () => playTone(420, 'sine', 0.08, 0.07, 640),
+        gameover: () => playTone(260, 'sawtooth', 0.35, 0.08, 75),
+        powerup: () => playTone(520, 'sine', 0.18, 0.08, 1040)
+      };
+    })();
+
+    // Sound Toggle UI
+    const soundBtn = document.getElementById('sound-toggle-btn');
+    const soundIcon = document.getElementById('sound-icon');
+    const soundLabel = document.getElementById('sound-label');
+    soundBtn.addEventListener('click', () => {
+      const on = SoundFX.toggle();
+      soundIcon.textContent = on ? '🔊' : '🔇';
+      soundLabel.textContent = on ? 'SFX: ON' : 'SFX: OFF';
+      if (on) SoundFX.click();
+    });
+
+    /**
+     * ============================================================================
+     * 1. HUD & GAME MANAGER (Lifecycle & Cleanup Orchestrator)
+     * ============================================================================
+     */
+    const hudStatsEl = document.getElementById('hud-stats');
+    const activeTitleEl = document.getElementById('active-game-title');
+    const activeBadgeEl = document.getElementById('active-game-badge');
+
+    function setHUD(items) {
+      hudStatsEl.innerHTML = items.map(item => `
+        <div class="px-2.5 md:px-3.5 py-1 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center gap-1.5">
+          <span class="text-[10px] text-slate-400 uppercase">${item.label}:</span>
+          <span class="${item.color || 'text-cyan-300'} font-bold">${item.value}</span>
+        </div>
+      `).join('');
+    }
+
+    /**
+     * ============================================================================
+     * 2. GAME 1: MINICRAFT 3D (THREE.JS VOXEL SANDBOX)
+     * ============================================================================
+     */
+    const MiniCraftGame = (() => {
+      let active = false;
+      let initialized = false;
+      let rafId = null;
+
+      let scene, camera, renderer;
+      let worldGroup;
+      const blocks = new Map(); // "x,y,z" -> { type, mesh }
+      const meshesList = []; // For fast raycasting
+
+      const WORLD_RADIUS = 16; // 32x32 island
+      const WATER_LEVEL = 4;
+
+      // Block Definitions with procedural canvas textures
+      const BLOCK_TYPES = [
+        { id: 1, name: 'GRASS BLOCK', top: '#4ade80', side: '#65a30d', bottom: '#78350f', icon: '🟩' },
+        { id: 2, name: 'DIRT BLOCK',  top: '#854d0e', side: '#713f12', bottom: '#713f12', icon: '🟫' },
+        { id: 3, name: 'STONE BLOCK', top: '#94a3b8', side: '#64748b', bottom: '#475569', icon: '⬜' },
+        { id: 4, name: 'OAK WOOD',    top: '#b45309', side: '#78350f', bottom: '#b45309', icon: '🪵' },
+        { id: 5, name: 'LEAVES',      top: '#22c55e', side: '#16a34a', bottom: '#15803d', icon: '🌿', transparent: true },
+        { id: 6, name: 'SAND BLOCK',  top: '#fde047', side: '#facc15', bottom: '#eab308', icon: '🟨' },
+        { id: 7, name: 'WATER',       top: '#38bdf8', side: '#0284c7', bottom: '#0369a1', icon: '💧', transparent: true }
+      ];
+
+      const materialsCache = {};
+      let boxGeometry = null;
+      let highlightMesh = null;
+
+      // Player Physics & Camera State
+      const player = {
+        pos: new THREE.Vector3(0, 14, 0),
+        vel: new THREE.Vector3(0, 0, 0),
+        yaw: 0,
+        pitch: -0.25,
+        height: 1.65,
+        radius: 0.32,
+        onGround: false,
+        selectedSlot: 0 // index 0..5 -> BLOCK_TYPES[0..5]
+      };
+
+      const keys = {};
+      let isPointerLocked = false;
+      let isDraggingLook = false;
+      let lastMouse = { x: 0, y: 0 };
+      let lastTime = performance.now();
+
+      const container = document.getElementById('mc-canvas-container');
+      const overlay = document.getElementById('mc-overlay');
+      const crosshair = document.getElementById('mc-crosshair');
+      const coordsEl = document.getElementById('mc-coords');
+      const countEl = document.getElementById('mc-block-count');
+      const hotbarEl = document.getElementById('mc-hotbar');
+      const selectedNameEl = document.getElementById('mc-selected-name');
+      const controlsCard = document.getElementById('mc-controls-card');
+
+      // Generate crisp pixel-art style procedural textures via offscreen canvas
+      function createPixelTexture(baseHex, isTop = false, isLeaves = false, isWater = false) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 16;
+        canvas.height = 16;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, 16, 16);
+
+        // Add subtle pixel noise for voxel texture depth
+        for (let x = 0; x < 16; x++) {
+          for (let y = 0; y < 16; y++) {
+            const n = (Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
+            if (isLeaves && Math.abs(n) > 0.72) {
+              ctx.clearRect(x, y, 1, 1);
+              continue;
+            }
+            ctx.fillStyle = n > 0 ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.12)';
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+
+        // Grass side trim
+        if (!isTop && baseHex === '#65a30d') {
+          ctx.fillStyle = '#713f12';
+          ctx.fillRect(0, 4, 16, 12);
+          for (let x = 0; x < 16; x++) {
+            const drip = (x % 3 === 0) ? 2 : 1;
+            ctx.fillStyle = '#4ade80';
+            ctx.fillRect(x, 0, 1, 3 + drip);
+          }
+        }
+
+        // Border subtle bevel
+        ctx.strokeStyle = isWater ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.18)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(0.5, 0.5, 15, 15);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestFilter;
+        return tex;
+      }
+
+      function getBlockMaterial(typeId) {
+        if (materialsCache[typeId]) return materialsCache[typeId];
+        const def = BLOCK_TYPES.find(b => b.id === typeId);
+        const isLeaves = typeId === 5;
+        const isWater = typeId === 7;
+
+        const topMat = new THREE.MeshLambertMaterial({
+          map: createPixelTexture(def.top, true, isLeaves, isWater),
+          transparent: !!def.transparent,
+          opacity: isWater ? 0.72 : 1.0,
+          alphaTest: isLeaves ? 0.4 : 0
+        });
+        const sideMat = new THREE.MeshLambertMaterial({
+          map: createPixelTexture(def.side, false, isLeaves, isWater),
+          transparent: !!def.transparent,
+          opacity: isWater ? 0.72 : 1.0,
+          alphaTest: isLeaves ? 0.4 : 0
+        });
+        const botMat = new THREE.MeshLambertMaterial({
+          map: createPixelTexture(def.bottom, false, isLeaves, isWater),
+          transparent: !!def.transparent,
+          opacity: isWater ? 0.72 : 1.0,
+          alphaTest: isLeaves ? 0.4 : 0
+        });
+
+        // Order: +x, -x, +y, -y, +z, -z
+        const mats = [sideMat, sideMat, topMat, botMat, sideMat, sideMat];
+        materialsCache[typeId] = mats;
+        return mats;
+      }
+
+      function keyStr(x, y, z) {
+        return `${x},${y},${z}`;
+      }
+
+      function addBlock(x, y, z, typeId) {
+        const k = keyStr(x, y, z);
+        if (blocks.has(k)) return;
+        const mesh = new THREE.Mesh(boxGeometry, getBlockMaterial(typeId));
+        mesh.position.set(x + 0.5, y + 0.5, z + 0.5);
+        mesh.userData = { bx: x, by: y, bz: z, typeId };
+        worldGroup.add(mesh);
+        blocks.set(k, { typeId, mesh });
+        meshesList.push(mesh);
+      }
+
+      function removeBlock(x, y, z) {
+        const k = keyStr(x, y, z);
+        const entry = blocks.get(k);
+        if (!entry) return false;
+        worldGroup.remove(entry.mesh);
+        blocks.delete(k);
+        const idx = meshesList.indexOf(entry.mesh);
+        if (idx !== -1) meshesList.splice(idx, 1);
+        updateBlockCount();
+        return true;
+      }
+
+      function updateBlockCount() {
+        countEl.textContent = `Blocks: ${blocks.size}`;
+      }
+
+      // Deterministic 2D pseudo-noise for terrain height
+      function terrainHeight(x, z, seed) {
+        const dist = Math.sqrt(x * x + z * z);
+        const islandFalloff = Math.max(0, 1 - Math.pow(dist / (WORLD_RADIUS + 2), 2.2));
+        const n1 = Math.sin((x + seed) * 0.18) * Math.cos((z - seed) * 0.18) * 3.5;
+        const n2 = Math.sin((x - seed * 0.5) * 0.35 + z * 0.25) * 1.8;
+        const raw = (n1 + n2 + 5.5) * islandFalloff + 1.5;
+        return Math.max(1, Math.floor(raw));
+      }
+
+      function generateWorld() {
+        // Clear existing
+        while (worldGroup.children.length > 0) {
+          worldGroup.remove(worldGroup.children[0]);
+        }
+        blocks.clear();
+        meshesList.length = 0;
+
+        const seed = Math.random() * 100;
+        const treeSpots = [];
+
+        for (let x = -WORLD_RADIUS; x <= WORLD_RADIUS; x++) {
+          for (let z = -WORLD_RADIUS; z <= WORLD_RADIUS; z++) {
+            const h = terrainHeight(x, z, seed);
+
+            for (let y = 0; y <= Math.max(h, WATER_LEVEL); y++) {
+              if (y <= h) {
+                let type = 3; // Stone
+                if (y === h) {
+                  type = h <= WATER_LEVEL + 1 ? 6 : 1; // Sand near water, Grass higher up
+                } else if (y >= h - 2) {
+                  type = h <= WATER_LEVEL + 1 ? 6 : 2; // Dirt under grass
+                }
+                addBlock(x, y, z, type);
+              } else if (y <= WATER_LEVEL) {
+                addBlock(x, y, z, 7); // Water
+              }
+            }
+
+            // Tree placement chance on elevated grass away from center spawn
+            if (h > WATER_LEVEL + 1 && (Math.abs(x) > 3 || Math.abs(z) > 3)) {
+              if (Math.random() < 0.032) {
+                treeSpots.push({ x, y: h + 1, z });
+              }
+            }
+          }
+        }
+
+        // Build Voxel Trees
+        for (const t of treeSpots) {
+          const trunkH = 3 + Math.floor(Math.random() * 2);
+          for (let ty = 0; ty < trunkH; ty++) {
+            addBlock(t.x, t.y + ty, t.z, 4);
+          }
+          const leafBase = t.y + trunkH - 1;
+          for (let lx = -2; lx <= 2; lx++) {
+            for (let lz = -2; lz <= 2; lz++) {
+              for (let ly = 0; ly <= 2; ly++) {
+                if (Math.abs(lx) === 2 && Math.abs(lz) === 2 && ly > 0) continue;
+                if (ly === 2 && (Math.abs(lx) > 1 || Math.abs(lz) > 1)) continue;
+                addBlock(t.x + lx, leafBase + ly, t.z + lz, 5);
+              }
+            }
+          }
+        }
+
+        // Reset Player safely above spawn terrain
+        const spawnH = terrainHeight(0, 0, seed);
+        player.pos.set(0.5, Math.max(spawnH + 3, WATER_LEVEL + 3), 0.5);
+        player.vel.set(0, 0, 0);
+        updateBlockCount();
+      }
+
+      function renderHotbar() {
+        hotbarEl.innerHTML = '';
+        for (let i = 0; i < 6; i++) {
+          const b = BLOCK_TYPES[i];
+          const btn = document.createElement('button');
+          btn.className = `hotbar-slot w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-900 border-2 ${
+            player.selectedSlot === i ? 'selected border-cyan-400' : 'border-slate-700'
+          } flex flex-col items-center justify-center relative cursor-pointer`;
+          btn.innerHTML = `
+            <span class="absolute top-0.5 left-1.5 text-[10px] font-mono text-slate-400">${i + 1}</span>
+            <span class="text-lg sm:text-xl mt-1">${b.icon}</span>
+          `;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectSlot(i);
+          });
+          hotbarEl.appendChild(btn);
+        }
+        const cur = BLOCK_TYPES[player.selectedSlot];
+        selectedNameEl.textContent = `${player.selectedSlot + 1} • ${cur.name}`;
+      }
+
+      function selectSlot(idx) {
+        if (idx < 0 || idx > 5) return;
+        player.selectedSlot = idx;
+        renderHotbar();
+        SoundFX.click();
+      }
+
+      // Raycast from camera center to find targeted block
+      const raycaster = new THREE.Raycaster();
+      raycaster.far = 7.5;
+
+      function getTargetBlock() {
+        raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+        const hits = raycaster.intersectObjects(meshesList, false);
+        if (hits.length === 0) return null;
+        return hits[0];
+      }
+
+      function mineTargetBlock() {
+        const hit = getTargetBlock();
+        if (!hit) return;
+        const { bx, by, bz } = hit.object.userData;
+        if (removeBlock(bx, by, bz)) {
+          SoundFX.mine();
+        }
+      }
+
+      function placeTargetBlock() {
+        const hit = getTargetBlock();
+        if (!hit || !hit.face) return;
+        const { bx, by, bz } = hit.object.userData;
+        const nx = bx + Math.round(hit.face.normal.x);
+        const ny = by + Math.round(hit.face.normal.y);
+        const nz = bz + Math.round(hit.face.normal.z);
+
+        // Prevent placing block inside player's body
+        const pMinX = player.pos.x - player.radius;
+        const pMaxX = player.pos.x + player.radius;
+        const pMinY = player.pos.y;
+        const pMaxY = player.pos.y + player.height;
+        const pMinZ = player.pos.z - player.radius;
+        const pMaxZ = player.pos.z + player.radius;
+
+        const overlapsPlayer =
+          nx + 1 > pMinX && nx < pMaxX &&
+          ny + 1 > pMinY && ny < pMaxY &&
+          nz + 1 > pMinZ && nz < pMaxZ;
+
+        if (overlapsPlayer) return;
+
+        const chosenType = BLOCK_TYPES[player.selectedSlot].id;
+        // Replace water if placing onto water
+        const existing = blocks.get(keyStr(nx, ny, nz));
+        if (existing && existing.typeId === 7) {
+          removeBlock(nx, ny, nz);
+        }
+        addBlock(nx, ny, nz, chosenType);
+        updateBlockCount();
+        SoundFX.place();
+      }
+
+      // Solid check (water is non-solid for walking/swimming)
+      function isSolidAt(x, y, z) {
+        const b = blocks.get(keyStr(Math.floor(x), Math.floor(y), Math.floor(z)));
+        return b && b.typeId !== 7;
+      }
+
+      function checkCollision(pos) {
+        const r = player.radius;
+        const h = player.height;
+        const minX = Math.floor(pos.x - r);
+        const maxX = Math.floor(pos.x + r);
+        const minY = Math.floor(pos.y + 0.02);
+        const maxY = Math.floor(pos.y + h);
+        const minZ = Math.floor(pos.z - r);
+        const maxZ = Math.floor(pos.z + r);
+
+        for (let x = minX; x <= maxX; x++) {
+          for (let y = minY; y <= maxY; y++) {
+            for (let z = minZ; z <= maxZ; z++) {
+              if (isSolidAt(x, y, z)) return true;
+            }
+          }
+        }
+        return false;
+      }
+
+      function updatePhysics(dt) {
+        const speed = 6.2;
+        const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+        const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+
+        const move = new THREE.Vector3();
+        if (keys['KeyW'] || keys['ArrowUp']) move.add(forward);
+        if (keys['KeyS'] || keys['ArrowDown']) move.sub(forward);
+        if (keys['KeyD'] || keys['ArrowRight']) move.add(right);
+        if (keys['KeyA'] || keys['ArrowLeft']) move.sub(right);
+        if (move.lengthSq() > 0) move.normalize().multiplyScalar(speed);
+
+        player.vel.x = move.x;
+        player.vel.z = move.z;
+
+        // Check if feet are in water
+        const feetBlock = blocks.get(keyStr(Math.floor(player.pos.x), Math.floor(player.pos.y + 0.3), Math.floor(player.pos.z)));
+        const inWater = feetBlock && feetBlock.typeId === 7;
+
+        if (inWater) {
+          player.vel.y -= 9.5 * dt;
+          player.vel.y = Math.max(player.vel.y, -3.5);
+          if (keys['Space']) player.vel.y = 4.6;
+        } else {
+          player.vel.y -= 22.0 * dt;
+          if (keys['Space'] && player.onGround) {
+            player.vel.y = 8.2;
+            player.onGround = false;
+          }
+        }
+
+        // Axis-separated AABB resolution
+        // X axis
+        player.pos.x += player.vel.x * dt;
+        if (checkCollision(player.pos)) {
+          player.pos.x -= player.vel.x * dt;
+        }
+
+        // Z axis
+        player.pos.z += player.vel.z * dt;
+        if (checkCollision(player.pos)) {
+          player.pos.z -= player.vel.z * dt;
+        }
+
+        // Y axis
+        player.pos.y += player.vel.y * dt;
+        if (checkCollision(player.pos)) {
+          if (player.vel.y < 0) player.onGround = true;
+          player.pos.y -= player.vel.y * dt;
+          player.vel.y = 0;
+        } else {
+          player.onGround = false;
+        }
+
+        // Respawn if player falls off world
+        if (player.pos.y < -18) {
+          player.pos.set(0.5, 16, 0.5);
+          player.vel.set(0, 0, 0);
+        }
+
+        // Update Camera transform
+        camera.position.set(player.pos.x, player.pos.y + player.height - 0.15, player.pos.z);
+        const euler = new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ');
+        camera.quaternion.setFromEuler(euler);
+
+        // Update Wireframe Block Selector
+        const hit = getTargetBlock();
+        if (hit) {
+          const { bx, by, bz } = hit.object.userData;
+          highlightMesh.position.set(bx + 0.5, by + 0.5, bz + 0.5);
+          highlightMesh.visible = true;
+        } else {
+          highlightMesh.visible = false;
+        }
+
+        coordsEl.textContent = `XYZ: ${Math.floor(player.pos.x)}, ${Math.floor(player.pos.y)}, ${Math.floor(player.pos.z)}`;
+      }
+
+      function animate(now) {
+        if (!active) return;
+        rafId = requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        updatePhysics(dt);
+        renderer.render(scene, camera);
+      }
+
+      // Event Handlers
+      function onKeyDown(e) {
+        if (!active) return;
+        keys[e.code] = true;
+        if (e.code >= 'Digit1' && e.code <= 'Digit6') {
+          selectSlot(parseInt(e.code.replace('Digit', ''), 10) - 1);
+        }
+        if (e.code === 'KeyE') {
+          placeTargetBlock();
+        }
+      }
+
+      function onKeyUp(e) {
+        keys[e.code] = false;
+      }
+
+      function onMouseMove(e) {
+        if (!active) return;
+        if (isPointerLocked) {
+          player.yaw -= e.movementX * 0.0024;
+          player.pitch -= e.movementY * 0.0024;
+          player.pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, player.pitch));
+        } else if (isDraggingLook) {
+          const dx = e.clientX - lastMouse.x;
+          const dy = e.clientY - lastMouse.y;
+          lastMouse = { x: e.clientX, y: e.clientY };
+          player.yaw -= dx * 0.005;
+          player.pitch -= dy * 0.005;
+          player.pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, player.pitch));
+        }
+      }
+
+      function onMouseDown(e) {
+        if (!active) return;
+        if (e.target !== renderer.domElement) return;
+
+        if (!isPointerLocked) {
+          isDraggingLook = true;
+          lastMouse = { x: e.clientX, y: e.clientY };
+        }
+
+        if (e.button === 0) {
+          mineTargetBlock();
+        } else if (e.button === 2) {
+          placeTargetBlock();
+        }
+      }
+
+      function onMouseUp() {
+        isDraggingLook = false;
+      }
+
+      function onWheel(e) {
+        if (!active) return;
+        if (e.deltaY > 0) {
+          selectSlot((player.selectedSlot + 1) % 6);
+        } else if (e.deltaY < 0) {
+          selectSlot((player.selectedSlot + 5) % 6);
+        }
+      }
+
+      function onPointerLockChange() {
+        isPointerLocked = document.pointerLockElement === renderer.domElement;
+        if (isPointerLocked) {
+          overlay.classList.add('hidden');
+          crosshair.classList.remove('hidden');
+        } else if (active) {
+          // Keep world playable even if ESC pressed, or show subtle overlay if desired
+          crosshair.classList.remove('hidden');
+        }
+      }
+
+      function onResize() {
+        if (!renderer || !camera) return;
+        const w = container.clientWidth || 640;
+        const h = container.clientHeight || 480;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+
+      function initOnce() {
+        if (initialized) return;
+        initialized = true;
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color('#0c192c');
+        scene.fog = new THREE.FogExp2('#0c192c', 0.022);
+
+        const w = container.clientWidth || 640;
+        const h = container.clientHeight || 480;
+        camera = new THREE.PerspectiveCamera(72, w / h, 0.1, 120);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        // Lighting
+        const ambient = new THREE.AmbientLight(0xdbeafe, 0.72);
+        scene.add(ambient);
+
+        const sun = new THREE.DirectionalLight(0xfffbeb, 0.85);
+        sun.position.set(24, 42, 18);
+        scene.add(sun);
+
+        boxGeometry = new THREE.BoxGeometry(1, 1, 1);
+        worldGroup = new THREE.Group();
+        scene.add(worldGroup);
+
+        // Target Highlight Box
+        const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01));
+        highlightMesh = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x00f3ff }));
+        highlightMesh.visible = false;
+        scene.add(highlightMesh);
+
+        generateWorld();
+        renderHotbar();
+
+        // UI Buttons
+        document.getElementById('mc-play-btn').addEventListener('click', () => {
+          overlay.classList.add('hidden');
+          crosshair.classList.remove('hidden');
+          SoundFX.click();
+          try {
+            renderer.domElement.requestPointerLock();
+          } catch (err) {}
+        });
+
+        document.getElementById('mc-regen-btn').addEventListener('click', () => {
+          generateWorld();
+          SoundFX.powerup();
+        });
+
+        document.getElementById('mc-help-toggle').addEventListener('click', () => {
+          controlsCard.classList.toggle('hidden');
+        });
+        document.getElementById('mc-help-close').addEventListener('click', () => {
+          controlsCard.classList.add('hidden');
+        });
+
+        renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+        renderer.domElement.addEventListener('click', () => {
+          if (!isPointerLocked && overlay.classList.contains('hidden')) {
+            try {
+              renderer.domElement.requestPointerLock();
+            } catch (err) {}
+          }
+        });
+      }
+
+      return {
+        start() {
+          initOnce();
+          active = true;
+          onResize();
+          setHUD([
+            { label: 'MODE', value: 'CREATIVE', color: 'text-emerald-400' },
+            { label: 'SLOTS', value: '1-6', color: 'text-cyan-300' }
+          ]);
+
+          window.addEventListener('keydown', onKeyDown);
+          window.addEventListener('keyup', onKeyUp);
+          window.addEventListener('mousemove', onMouseMove);
+          window.addEventListener('mousedown', onMouseDown);
+          window.addEventListener('mouseup', onMouseUp);
+          window.addEventListener('wheel', onWheel);
+          window.addEventListener('resize', onResize);
+          document.addEventListener('pointerlockchange', onPointerLockChange);
+
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(animate);
+        },
+        stop() {
+          active = false;
+          if (rafId) cancelAnimationFrame(rafId);
+          Object.keys(keys).forEach(k => (keys[k] = false));
+          if (document.pointerLockElement) {
+            try { document.exitPointerLock(); } catch (e) {}
+          }
+          window.removeEventListener('keydown', onKeyDown);
+          window.removeEventListener('keyup', onKeyUp);
+          window.removeEventListener('mousemove', onMouseMove);
+          window.removeEventListener('mousedown', onMouseDown);
+          window.removeEventListener('mouseup', onMouseUp);
+          window.removeEventListener('wheel', onWheel);
+          window.removeEventListener('resize', onResize);
+          document.removeEventListener('pointerlockchange', onPointerLockChange);
+        }
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * 3. GAME 2: NEON SNAKE
+     * ============================================================================
+     */
+    const SnakeGame = (() => {
+      let active = false;
+      let rafId = null;
+      const canvas = document.getElementById('snake-canvas');
+      const ctx = canvas.getContext('2d');
+      const overlay = document.getElementById('snake-overlay');
+      const overlayTitle = document.getElementById('snake-overlay-title');
+      const overlayDesc = document.getElementById('snake-overlay-desc');
+      const startBtn = document.getElementById('snake-start-btn');
+
+      const GRID = 22;
+      let snake = [];
+      let dir = { x: 1, y: 0 };
+      let nextDir = { x: 1, y: 0 };
+      let food = { x: 15, y: 11 };
+      let score = 0;
+      let highScore = parseInt(localStorage.getItem('neon_snake_hi') || '0', 10);
+      let running = false;
+      let lastStep = 0;
+      let stepInterval = 125;
+      let touchStart = null;
+
+      function updateHUD() {
+        setHUD([
+          { label: 'SCORE', value: score, color: 'text-cyan-300' },
+          { label: 'BEST', value: highScore, color: 'text-pink-400' },
+          { label: 'SPEED', value: `${Math.round((125 / stepInterval) * 10) / 10}x`, color: 'text-emerald-400' }
+        ]);
+      }
+
+      function spawnFood() {
+        while (true) {
+          const fx = Math.floor(Math.random() * GRID);
+          const fy = Math.floor(Math.random() * GRID);
+          if (!snake.some(s => s.x === fx && s.y === fy)) {
+            food = { x: fx, y: fy };
+            break;
+          }
+        }
+      }
+
+      function resetGame() {
+        snake = [
+          { x: 6, y: 11 },
+          { x: 5, y: 11 },
+          { x: 4, y: 11 }
+        ];
+        dir = { x: 1, y: 0 };
+        nextDir = { x: 1, y: 0 };
+        score = 0;
+        stepInterval = 125;
+        spawnFood();
+        running = true;
+        overlay.classList.add('hidden');
+        updateHUD();
+        SoundFX.click();
+      }
+
+      function setDirection(nx, ny) {
+        if (nx === -dir.x && ny === -dir.y) return;
+        nextDir = { x: nx, y: ny };
+      }
+
+      function onKeyDown(e) {
+        if (!active || !running) return;
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); setDirection(0, -1); }
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); setDirection(0, 1); }
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); setDirection(-1, 0); }
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); setDirection(1, 0); }
+      }
+
+      function onResize() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const size = Math.floor(Math.min(rect.width, rect.height));
+        canvas.width = size || 400;
+        canvas.height = size || 400;
+      }
+
+      function step() {
+        dir = nextDir;
+        const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+        // Wall or self collision
+        if (
+          head.x < 0 || head.x >= GRID ||
+          head.y < 0 || head.y >= GRID ||
+          snake.some(s => s.x === head.x && s.y === head.y)
+        ) {
+          running = false;
+          SoundFX.gameover();
+          overlayTitle.textContent = 'SYSTEM CRASH';
+          overlayDesc.textContent = `Final Score: ${score} • High Score: ${highScore}`;
+          startBtn.textContent = 'PLAY AGAIN';
+          overlay.classList.remove('hidden');
+          return;
+        }
+
+        snake.unshift(head);
+        if (head.x === food.x && head.y === food.y) {
+          score += 10;
+          if (score > highScore) {
+            highScore = score;
+            localStorage.setItem('neon_snake_hi', String(highScore));
+          }
+          stepInterval = Math.max(58, 125 - Math.floor(score / 20) * 5);
+          spawnFood();
+          SoundFX.eat();
+          updateHUD();
+        } else {
+          snake.pop();
+        }
+      }
+
+      function draw(now) {
+        const w = canvas.width;
+        const cell = w / GRID;
+
+        ctx.fillStyle = '#070a12';
+        ctx.fillRect(0, 0, w, w);
+
+        // Subtle grid
+        ctx.strokeStyle = 'rgba(0, 243, 255, 0.06)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= GRID; i++) {
+          ctx.beginPath();
+          ctx.moveTo(i * cell, 0);
+          ctx.lineTo(i * cell, w);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, i * cell);
+          ctx.lineTo(w, i * cell);
+          ctx.stroke();
+        }
+
+        // Pulsing Food Orb
+        const pulse = 0.75 + Math.sin(now * 0.008) * 0.15;
+        ctx.save();
+        ctx.shadowColor = '#ff007f';
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = '#ff007f';
+        ctx.beginPath();
+        ctx.arc((food.x + 0.5) * cell, (food.y + 0.5) * cell, (cell * 0.38) * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Snake Segments
+        snake.forEach((seg, idx) => {
+          const isHead = idx === 0;
+          ctx.save();
+          ctx.shadowColor = isHead ? '#00f3ff' : '#10b981';
+          ctx.shadowBlur = isHead ? 14 : 6;
+          ctx.fillStyle = isHead ? '#00f3ff' : `hsl(${165 + idx * 1.5}, 85%, 52%)`;
+          const pad = isHead ? 1.5 : 2.5;
+          ctx.beginPath();
+          ctx.roundRect(seg.x * cell + pad, seg.y * cell + pad, cell - pad * 2, cell - pad * 2, 5);
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      function loop(now) {
+        if (!active) return;
+        rafId = requestAnimationFrame(loop);
+        if (running && now - lastStep >= stepInterval) {
+          lastStep = now;
+          step();
+        }
+        draw(now);
+      }
+
+      // Bind static buttons once
+      startBtn.addEventListener('click', resetGame);
+      document.querySelectorAll('.snake-dpad').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const d = btn.dataset.dir;
+          if (d === 'UP') setDirection(0, -1);
+          if (d === 'DOWN') setDirection(0, 1);
+          if (d === 'LEFT') setDirection(-1, 0);
+          if (d === 'RIGHT') setDirection(1, 0);
+        });
+      });
+
+      function onTouchStart(e) {
+        if (!active) return;
+        const t = e.touches[0];
+        touchStart = { x: t.clientX, y: t.clientY };
+      }
+
+      function onTouchEnd(e) {
+        if (!active || !touchStart) return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - touchStart.x;
+        const dy = t.clientY - touchStart.y;
+        if (Math.abs(dx) > 24 || Math.abs(dy) > 24) {
+          if (Math.abs(dx) > Math.abs(dy)) {
+            setDirection(dx > 0 ? 1 : -1, 0);
+          } else {
+            setDirection(0, dy > 0 ? 1 : -1);
+          }
+        }
+        touchStart = null;
+      }
+
+      return {
+        start() {
+          active = true;
+          onResize();
+          updateHUD();
+          window.addEventListener('keydown', onKeyDown);
+          window.addEventListener('resize', onResize);
+          canvas.addEventListener('touchstart', onTouchStart, { passive: true });
+          canvas.addEventListener('touchend', onTouchEnd, { passive: true });
+          rafId = requestAnimationFrame(loop);
+        },
+        stop() {
+          active = false;
+          running = false;
+          if (rafId) cancelAnimationFrame(rafId);
+          window.removeEventListener('keydown', onKeyDown);
+          window.removeEventListener('resize', onResize);
+          canvas.removeEventListener('touchstart', onTouchStart);
+          canvas.removeEventListener('touchend', onTouchEnd);
+        }
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * 4. GAME 3: RETRO BRICK BREAKER
+     * ============================================================================
+     */
+    const BrickBreakerGame = (() => {
+      let active = false;
+      let rafId = null;
+      const canvas = document.getElementById('breaker-canvas');
+      const ctx = canvas.getContext('2d');
+      const overlay = document.getElementById('breaker-overlay');
+      const overlayTitle = document.getElementById('breaker-overlay-title');
+      const overlayDesc = document.getElementById('breaker-overlay-desc');
+      const startBtn = document.getElementById('breaker-start-btn');
+
+      let score = 0;
+      let lives = 3;
+      let level = 1;
+      let running = false;
+
+      const paddle = { x: 0, y: 0, w: 110, h: 14, speed: 520, wideTimer: 0 };
+      let balls = [];
+      let bricks = [];
+      let powerups = [];
+      const keys = {};
+      let lastTime = performance.now();
+
+      const ROW_COLORS = ['#ff007f', '#a855f7', '#00f3ff', '#10b981', '#f59e0b'];
+
+      function updateHUD() {
+        setHUD([
+          { label: 'SCORE', value: score, color: 'text-pink-400' },
+          { label: 'LIVES', value: '♥'.repeat(Math.max(0, lives)), color: 'text-rose-400' },
+          { label: 'STAGE', value: level, color: 'text-cyan-300' }
+        ]);
+      }
+
+      function buildBricks() {
+        bricks = [];
+        const rows = Math.min(4 + level, 7);
+        const cols = 9;
+        const pad = 8;
+        const topOffset = 48;
+        const bw = (canvas.width - pad * (cols + 1)) / cols;
+        const bh = 20;
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            bricks.push({
+              x: pad + c * (bw + pad),
+              y: topOffset + r * (bh + pad),
+              w: bw,
+              h: bh,
+              color: ROW_COLORS[r % ROW_COLORS.length],
+              alive: true
+            });
+          }
+        }
+      }
+
+      function spawnBall(speedMult = 1) {
+        const baseSpeed = (340 + level * 25) * speedMult;
+        const angle = -Math.PI / 2 + (Math.random() - 0.5) * 0.7;
+        balls.push({
+          x: paddle.x + paddle.w / 2,
+          y: paddle.y - 12,
+          r: 7,
+          vx: Math.cos(angle) * baseSpeed,
+          vy: Math.sin(angle) * baseSpeed
+        });
+      }
+
+      function resetEntities() {
+        paddle.w = Math.min(120, canvas.width * 0.22);
+        paddle.x = (canvas.width - paddle.w) / 2;
+        paddle.y = canvas.height - 30;
+        paddle.wideTimer = 0;
+        balls = [];
+        powerups = [];
+        spawnBall();
+      }
+
+      function startNewGame() {
+        score = 0;
+        lives = 3;
+        level = 1;
+        onResize();
+        buildBricks();
+        resetEntities();
+        running = true;
+        overlay.classList.add('hidden');
+        updateHUD();
+        SoundFX.click();
+      }
+
+      function onResize() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = Math.floor(rect.width) || 640;
+        canvas.height = Math.floor(rect.height) || 440;
+        paddle.y = canvas.height - 30;
+        paddle.x = Math.min(Math.max(0, paddle.x), canvas.width - paddle.w);
+      }
+
+      function onMouseMove(e) {
+        if (!active || !running) return;
+        const rect = canvas.getBoundingClientRect();
+        const relX = e.clientX - rect.left;
+        paddle.x = Math.max(0, Math.min(canvas.width - paddle.w, relX - paddle.w / 2));
+      }
+
+      function onTouchMove(e) {
+        if (!active || !running) return;
+        const rect = canvas.getBoundingClientRect();
+        const relX = e.touches[0].clientX - rect.left;
+        paddle.x = Math.max(0, Math.min(canvas.width - paddle.w, relX - paddle.w / 2));
+      }
+
+      function onKeyDown(e) { keys[e.code] = true; }
+      function onKeyUp(e) { keys[e.code] = false; }
+
+      function update(dt) {
+        if (!running) return;
+
+        // Keyboard paddle movement
+        if (keys['ArrowLeft'] || keys['KeyA']) paddle.x -= paddle.speed * dt;
+        if (keys['ArrowRight'] || keys['KeyD']) paddle.x += paddle.speed * dt;
+        paddle.x = Math.max(0, Math.min(canvas.width - paddle.w, paddle.x));
+
+        // Wide powerup timer
+        if (paddle.wideTimer > 0) {
+          paddle.wideTimer -= dt;
+          if (paddle.wideTimer <= 0) {
+            paddle.w = Math.min(120, canvas.width * 0.22);
+          }
+        }
+
+        // Update Powerups
+        for (let i = powerups.length - 1; i >= 0; i--) {
+          const p = powerups[i];
+          p.y += 170 * dt;
+          if (
+            p.y + 10 >= paddle.y &&
+            p.y - 10 <= paddle.y + paddle.h &&
+            p.x >= paddle.x &&
+            p.x <= paddle.x + paddle.w
+          ) {
+            SoundFX.powerup();
+            if (p.type === 'W') {
+              paddle.w = Math.min(200, canvas.width * 0.36);
+              paddle.wideTimer = 10;
+            } else if (p.type === 'M' && balls.length < 4) {
+              spawnBall(1.0);
+              spawnBall(1.05);
+            }
+            score += 50;
+            updateHUD();
+            powerups.splice(i, 1);
+          } else if (p.y > canvas.height + 20) {
+            powerups.splice(i, 1);
+          }
+        }
+
+        // Update Balls
+        for (let i = balls.length - 1; i >= 0; i--) {
+          const b = balls[i];
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+
+          // Wall collisions
+          if (b.x - b.r < 0) { b.x = b.r; b.vx = Math.abs(b.vx); SoundFX.bounce(); }
+          if (b.x + b.r > canvas.width) { b.x = canvas.width - b.r; b.vx = -Math.abs(b.vx); SoundFX.bounce(); }
+          if (b.y - b.r < 0) { b.y = b.r; b.vy = Math.abs(b.vy); SoundFX.bounce(); }
+
+          // Paddle collision
+          if (
+            b.vy > 0 &&
+            b.y + b.r >= paddle.y &&
+            b.y - b.r <= paddle.y + paddle.h &&
+            b.x >= paddle.x - 4 &&
+            b.x <= paddle.x + paddle.w + 4
+          ) {
+            const hitPos = (b.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2);
+            const speed = Math.hypot(b.vx, b.vy) * 1.015;
+            const bounceAngle = hitPos * (Math.PI / 3);
+            b.vx = Math.sin(bounceAngle) * speed;
+            b.vy = -Math.cos(bounceAngle) * speed;
+            b.y = paddle.y - b.r;
+            SoundFX.bounce();
+          }
+
+          // Brick collisions
+          for (const br of bricks) {
+            if (!br.alive) continue;
+            if (
+              b.x + b.r > br.x &&
+              b.x - b.r < br.x + br.w &&
+              b.y + b.r > br.y &&
+              b.y - b.r < br.y + br.h
+            ) {
+              br.alive = false;
+              b.vy = -b.vy;
+              score += 15;
+              SoundFX.brick();
+              updateHUD();
+
+              // 18% chance to drop powerup
+              if (Math.random() < 0.18) {
+                powerups.push({
+                  x: br.x + br.w / 2,
+                  y: br.y + br.h / 2,
+                  type: Math.random() < 0.5 ? 'W' : 'M'
+                });
+              }
+              break;
+            }
+          }
+
+          // Ball fell below screen
+          if (b.y - b.r > canvas.height) {
+            balls.splice(i, 1);
+          }
+        }
+
+        // Check lost life
+        if (balls.length === 0) {
+          lives--;
+          updateHUD();
+          if (lives <= 0) {
+            running = false;
+            SoundFX.gameover();
+            overlayTitle.textContent = 'GAME OVER';
+            overlayDesc.textContent = `Final Score: ${score} • Reached Stage ${level}`;
+            startBtn.textContent = 'RETRY';
+            overlay.classList.remove('hidden');
+          } else {
+            resetEntities();
+          }
+        }
+
+        // Check stage clear
+        if (bricks.every(br => !br.alive)) {
+          level++;
+          SoundFX.powerup();
+          buildBricks();
+          resetEntities();
+          updateHUD();
+        }
+      }
+
+      function draw() {
+        ctx.fillStyle = '#070a12';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Bricks
+        for (const br of bricks) {
+          if (!br.alive) continue;
+          ctx.save();
+          ctx.shadowColor = br.color;
+          ctx.shadowBlur = 8;
+          ctx.fillStyle = br.color;
+          ctx.beginPath();
+          ctx.roundRect(br.x, br.y, br.w, br.h, 5);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Powerups
+        for (const p of powerups) {
+          ctx.save();
+          ctx.fillStyle = p.type === 'W' ? '#00f3ff' : '#f59e0b';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#090b10';
+          ctx.font = 'bold 11px Orbitron, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(p.type, p.x, p.y);
+          ctx.restore();
+        }
+
+        // Paddle
+        ctx.save();
+        ctx.shadowColor = '#00f3ff';
+        ctx.shadowBlur = 14;
+        const grad = ctx.createLinearGradient(paddle.x, 0, paddle.x + paddle.w, 0);
+        grad.addColorStop(0, '#00f3ff');
+        grad.addColorStop(1, '#ff007f');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(paddle.x, paddle.y, paddle.w, paddle.h, 7);
+        ctx.fill();
+        ctx.restore();
+
+        // Balls
+        for (const b of balls) {
+          ctx.save();
+          ctx.shadowColor = '#ffffff';
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function loop(now) {
+        if (!active) return;
+        rafId = requestAnimationFrame(loop);
+        const dt = Math.min((now - lastTime) / 1000, 0.04);
+        lastTime = now;
+        update(dt);
+        draw();
+      }
+
+      startBtn.addEventListener('click', startNewGame);
+
+      return {
+        start() {
+          active = true;
+          onResize();
+          if (bricks.length === 0) {
+            buildBricks();
+            resetEntities();
+          }
+          updateHUD();
+          window.addEventListener('resize', onResize);
+          window.addEventListener('keydown', onKeyDown);
+          window.addEventListener('keyup', onKeyUp);
+          canvas.addEventListener('mousemove', onMouseMove);
+          canvas.addEventListener('touchmove', onTouchMove, { passive: true });
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(loop);
+        },
+        stop() {
+          active = false;
+          running = false;
+          if (rafId) cancelAnimationFrame(rafId);
+          window.removeEventListener('resize', onResize);
+          window.removeEventListener('keydown', onKeyDown);
+          window.removeEventListener('keyup', onKeyUp);
+          canvas.removeEventListener('mousemove', onMouseMove);
+          canvas.removeEventListener('touchmove', onTouchMove);
+        }
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * 5. GAME 4: 2048 SLIDING PUZZLE
+     * ============================================================================
+     */
+    const Puzzle2048Game = (() => {
+      let active = false;
+      const gridEl = document.getElementById('p2048-grid');
+      const wrapperEl = document.getElementById('p2048-board-wrapper');
+      const overlay = document.getElementById('p2048-overlay');
+      const overlayTitle = document.getElementById('p2048-overlay-title');
+      const overlayDesc = document.getElementById('p2048-overlay-desc');
+      const continueBtn = document.getElementById('p2048-continue-btn');
+      const tryAgainBtn = document.getElementById('p2048-tryagain-btn');
+      const restartBtn = document.getElementById('p2048-restart-btn');
+
+      let board = Array(16).fill(0);
+      let score = 0;
+      let best = parseInt(localStorage.getItem('neon_2048_best') || '0', 10);
+      let wonShown = false;
+      let touchStart = null;
+
+      const TILE_STYLES = {
+        0:    'bg-slate-950/80 border-slate-800/70 text-transparent',
+        2:    'bg-cyan-950/90 border-cyan-500/40 text-cyan-200',
+        4:    'bg-cyan-900/90 border-cyan-400/60 text-cyan-100',
+        8:    'bg-teal-600/90 border-teal-300 text-white shadow-lg shadow-teal-500/20',
+        16:   'bg-emerald-600/90 border-emerald-300 text-white shadow-lg shadow-emerald-500/25',
+        32:   'bg-indigo-600/90 border-indigo-300 text-white shadow-lg shadow-indigo-500/25',
+        64:   'bg-purple-600/90 border-purple-300 text-white shadow-lg shadow-purple-500/30',
+        128:  'bg-pink-600/90 border-pink-300 text-white shadow-lg shadow-pink-500/35',
+        256:  'bg-rose-500/90 border-rose-200 text-white shadow-lg shadow-rose-500/40',
+        512:  'bg-amber-500/90 border-amber-200 text-slate-950 shadow-lg shadow-amber-500/40',
+        1024: 'bg-yellow-400 border-white text-slate-950 shadow-xl shadow-yellow-400/50',
+        2048: 'bg-gradient-to-br from-cyan-300 via-amber-300 to-pink-400 border-white text-slate-950 shadow-2xl'
+      };
+
+      function updateHUD() {
+        setHUD([
+          { label: 'SCORE', value: score, color: 'text-amber-300' },
+          { label: 'BEST', value: best, color: 'text-cyan-300' }
+        ]);
+      }
+
+      function addRandomTile() {
+        const empty = [];
+        board.forEach((v, i) => { if (v === 0) empty.push(i); });
+        if (empty.length === 0) return -1;
+        const pick = empty[Math.floor(Math.random() * empty.length)];
+        board[pick] = Math.random() < 0.9 ? 2 : 4;
+        return pick;
+      }
+
+      function render(newIdx = -1) {
+        gridEl.innerHTML = '';
+        board.forEach((val, idx) => {
+          const cell = document.createElement('div');
+          const style = TILE_STYLES[val] || TILE_STYLES[2048];
+          const fontSize = val >= 1024 ? 'text-xl sm:text-2xl' : val >= 128 ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-4xl';
+          cell.className = `rounded-xl border flex items-center justify-center font-arcade font-black ${fontSize} ${style} ${
+            idx === newIdx ? 'tile-pop' : ''
+          } transition-colors duration-150`;
+          cell.textContent = val > 0 ? val : '';
+          gridEl.appendChild(cell);
+        });
+        updateHUD();
+      }
+
+      function slideLine(line) {
+        const filtered = line.filter(v => v !== 0);
+        const result = [];
+        let gained = 0;
+        for (let i = 0; i < filtered.length; i++) {
+          if (i + 1 < filtered.length && filtered[i] === filtered[i + 1]) {
+            const merged = filtered[i] * 2;
+            result.push(merged);
+            gained += merged;
+            i++;
+          } else {
+            result.push(filtered[i]);
+          }
+        }
+        while (result.length < 4) result.push(0);
+        return { result, gained };
+      }
+
+      function move(direction) {
+        if (!overlay.classList.contains('hidden')) return;
+        const prev = [...board];
+        let totalGain = 0;
+
+        for (let i = 0; i < 4; i++) {
+          let line = [];
+          for (let j = 0; j < 4; j++) {
+            const idx = direction === 'LEFT' || direction === 'RIGHT' ? i * 4 + j : j * 4 + i;
+            line.push(board[idx]);
+          }
+          if (direction === 'RIGHT' || direction === 'DOWN') line.reverse();
+          const { result, gained } = slideLine(line);
+          totalGain += gained;
+          if (direction === 'RIGHT' || direction === 'DOWN') result.reverse();
+
+          for (let j = 0; j < 4; j++) {
+            const idx = direction === 'LEFT' || direction === 'RIGHT' ? i * 4 + j : j * 4 + i;
+            board[idx] = result[j];
+          }
+        }
+
+        const changed = board.some((v, idx) => v !== prev[idx]);
+        if (!changed) return;
+
+        score += totalGain;
+        if (score > best) {
+          best = score;
+          localStorage.setItem('neon_2048_best', String(best));
+        }
+
+        if (totalGain > 0) SoundFX.merge();
+        else SoundFX.click();
+
+        const spawnedIdx = addRandomTile();
+        render(spawnedIdx);
+
+        // Check 2048 Win
+        if (!wonShown && board.includes(2048)) {
+          wonShown = true;
+          SoundFX.powerup();
+          overlayTitle.textContent = '2048 ACHIEVED!';
+          overlayDesc.textContent = `Incredible! Current Score: ${score}`;
+          continueBtn.classList.remove('hidden');
+          overlay.classList.remove('hidden');
+          return;
+        }
+
+        // Check Game Over
+        if (!canMove()) {
+          SoundFX.gameover();
+          overlayTitle.textContent = 'NO MORE MOVES';
+          overlayDesc.textContent = `Final Score: ${score}`;
+          continueBtn.classList.add('hidden');
+          overlay.classList.remove('hidden');
+        }
+      }
+
+      function canMove() {
+        if (board.includes(0)) return true;
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            const v = board[r * 4 + c];
+            if (c < 3 && v === board[r * 4 + c + 1]) return true;
+            if (r < 3 && v === board[(r + 1) * 4 + c]) return true;
+          }
+        }
+        return false;
+      }
+
+      function resetBoard() {
+        board = Array(16).fill(0);
+        score = 0;
+        wonShown = false;
+        overlay.classList.add('hidden');
+        addRandomTile();
+        const second = addRandomTile();
+        render(second);
+        SoundFX.click();
+      }
+
+      function onKeyDown(e) {
+        if (!active) return;
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); move('LEFT'); }
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); move('RIGHT'); }
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); move('UP'); }
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); move('DOWN'); }
+      }
+
+      function onTouchStart(e) {
+        if (!active) return;
+        const t = e.touches[0];
+        touchStart = { x: t.clientX, y: t.clientY };
+      }
+
+      function onTouchEnd(e) {
+        if (!active || !touchStart) return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - touchStart.x;
+        const dy = t.clientY - touchStart.y;
+        if (Math.abs(dx) > 25 || Math.abs(dy) > 25) {
+          if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'RIGHT' : 'LEFT');
+          else move(dy > 0 ? 'DOWN' : 'UP');
+        }
+        touchStart = null;
+      }
+
+      restartBtn.addEventListener('click', resetBoard);
+      tryAgainBtn.addEventListener('click', resetBoard);
+      continueBtn.addEventListener('click', () => overlay.classList.add('hidden'));
+
+      return {
+        start() {
+          active = true;
+          if (board.every(v => v === 0)) resetBoard();
+          else render();
+          window.addEventListener('keydown', onKeyDown);
+          wrapperEl.addEventListener('touchstart', onTouchStart, { passive: true });
+          wrapperEl.addEventListener('touchend', onTouchEnd, { passive: true });
+        },
+        stop() {
+          active = false;
+          window.removeEventListener('keydown', onKeyDown);
+          wrapperEl.removeEventListener('touchstart', onTouchStart);
+          wrapperEl.removeEventListener('touchend', onTouchEnd);
+        }
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * 6. GAME 5: SPACE DEFENDER
+     * ============================================================================
+     */
+    const SpaceDefenderGame = (() => {
+      let active = false;
+      let rafId = null;
+      const canvas = document.getElementById('defender-canvas');
+      const ctx = canvas.getContext('2d');
+      const overlay = document.getElementById('defender-overlay');
+      const overlayTitle = document.getElementById('defender-overlay-title');
+      const overlayDesc = document.getElementById('defender-overlay-desc');
+      const startBtn = document.getElementById('defender-start-btn');
+
+      let score = 0;
+      let wave = 1;
+      let hull = 100;
+      let running = false;
+
+      const ship = { x: 0, y: 0, w: 34, h: 36, speed: 430, cooldown: 0 };
+      let lasers = [];
+      let enemies = [];
+      let particles = [];
+      let stars = [];
+      const keys = {};
+      let lastTime = performance.now();
+
+      function updateHUD() {
+        setHUD([
+          { label: 'SCORE', value: score, color: 'text-purple-300' },
+          { label: 'WAVE', value: wave, color: 'text-cyan-300' },
+          { label: 'HULL', value: `${Math.max(0, hull)}%`, color: hull > 40 ? 'text-emerald-400' : 'text-rose-400' }
+        ]);
+      }
+
+      function initStars() {
+        stars = Array.from({ length: 65 }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          speed: 35 + Math.random() * 110,
+          size: 1 + Math.random() * 1.8
+        }));
+      }
+
+      function spawnWave() {
+        enemies = [];
+        const rows = Math.min(2 + Math.floor(wave / 2), 5);
+        const cols = Math.min(6 + wave, 11);
+        const spacingX = (canvas.width - 90) / cols;
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            enemies.push({
+              x: 45 + c * spacingX + spacingX / 2,
+              y: 45 + r * 42,
+              r: 15,
+              hp: r === 0 && wave > 1 ? 2 : 1,
+              color: r === 0 ? '#ff007f' : r === 1 ? '#a855f7' : '#00f3ff',
+              phase: Math.random() * Math.PI * 2
+            });
+          }
+        }
+      }
+
+      function startNewGame() {
+        score = 0;
+        wave = 1;
+        hull = 100;
+        onResize();
+        ship.x = canvas.width / 2;
+        ship.y = canvas.height - 46;
+        lasers = [];
+        particles = [];
+        initStars();
+        spawnWave();
+        running = true;
+        overlay.classList.add('hidden');
+        updateHUD();
+        SoundFX.click();
+      }
+
+      function onResize() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = Math.floor(rect.width) || 640;
+        canvas.height = Math.floor(rect.height) || 440;
+        ship.y = canvas.height - 46;
+        ship.x = Math.max(24, Math.min(canvas.width - 24, ship.x || canvas.width / 2));
+        if (stars.length === 0) initStars();
+      }
+
+      function spawnExplosion(x, y, color) {
+        for (let i = 0; i < 14; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 60 + Math.random() * 180;
+          particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 0.45,
+            color
+          });
+        }
+      }
+
+      function onKeyDown(e) { keys[e.code] = true; }
+      function onKeyUp(e) { keys[e.code] = false; }
+
+      function onTouchMove(e) {
+        if (!active || !running) return;
+        const rect = canvas.getBoundingClientRect();
+        const tx = e.touches[0].clientX - rect.left;
+        ship.x = Math.max(24, Math.min(canvas.width - 24, tx));
+      }
+
+      function update(dt, now) {
+        // Starfield always scrolls
+        for (const s of stars) {
+          s.y += s.speed * dt;
+          if (s.y > canvas.height) {
+            s.y = 0;
+            s.x = Math.random() * canvas.width;
+          }
+        }
+
+        if (!running) return;
+
+        // Ship movement
+        if (keys['ArrowLeft'] || keys['KeyA']) ship.x -= ship.speed * dt;
+        if (keys['ArrowRight'] || keys['KeyD']) ship.x += ship.speed * dt;
+        ship.x = Math.max(24, Math.min(canvas.width - 24, ship.x));
+
+        // Firing (Spacebar or continuous auto-fire)
+        ship.cooldown -= dt;
+        if (ship.cooldown <= 0) {
+          lasers.push({ x: ship.x, y: ship.y - 20, vy: -640 });
+          ship.cooldown = keys['Space'] ? 0.16 : 0.24;
+          SoundFX.laser();
+        }
+
+        // Update Lasers
+        for (let i = lasers.length - 1; i >= 0; i--) {
+          const l = lasers[i];
+          l.y += l.vy * dt;
+          if (l.y < -20) lasers.splice(i, 1);
+        }
+
+        // Update Enemies
+        const descentSpeed = 16 + wave * 4.5;
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const en = enemies[i];
+          en.y += descentSpeed * dt;
+          en.x += Math.sin(now * 0.0025 + en.phase) * 32 * dt;
+
+          // Laser hit check
+          for (let j = lasers.length - 1; j >= 0; j--) {
+            const l = lasers[j];
+            if (Math.hypot(l.x - en.x, l.y - en.y) < en.r + 6) {
+              lasers.splice(j, 1);
+              en.hp--;
+              if (en.hp <= 0) {
+                spawnExplosion(en.x, en.y, en.color);
+                enemies.splice(i, 1);
+                score += 25;
+                SoundFX.explosion();
+                updateHUD();
+              } else {
+                SoundFX.brick();
+              }
+              break;
+            }
+          }
+
+          // Enemy reached bottom or hit ship
+          if (en && (en.y > canvas.height - 25 || Math.hypot(en.x - ship.x, en.y - ship.y) < en.r + 16)) {
+            spawnExplosion(en.x, en.y, '#ff007f');
+            enemies.splice(i, 1);
+            hull -= 25;
+            SoundFX.explosion();
+            updateHUD();
+            if (hull <= 0) {
+              running = false;
+              SoundFX.gameover();
+              overlayTitle.textContent = 'HULL BREACHED';
+              overlayDesc.textContent = `Final Score: ${score} • Survived to Wave ${wave}`;
+              startBtn.textContent = 'REDEPLOY';
+              overlay.classList.remove('hidden');
+              return;
+            }
+          }
+        }
+
+        // Update Particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // Next Wave
+        if (enemies.length === 0) {
+          wave++;
+          hull = Math.min(100, hull + 15);
+          SoundFX.powerup();
+          spawnWave();
+          updateHUD();
+        }
+      }
+
+      function draw() {
+        ctx.fillStyle = '#05070e';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Stars
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.75)';
+        for (const s of stars) {
+          ctx.fillRect(s.x, s.y, s.size, s.size);
+        }
+
+        // Lasers
+        for (const l of lasers) {
+          ctx.save();
+          ctx.shadowColor = '#00f3ff';
+          ctx.shadowBlur = 10;
+          ctx.fillStyle = '#00f3ff';
+          ctx.fillRect(l.x - 2, l.y - 10, 4, 16);
+          ctx.restore();
+        }
+
+        // Enemies
+        for (const en of enemies) {
+          ctx.save();
+          ctx.shadowColor = en.color;
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = en.color;
+          ctx.beginPath();
+          ctx.moveTo(en.x, en.y + en.r);
+          ctx.lineTo(en.x - en.r, en.y - en.r * 0.7);
+          ctx.lineTo(en.x, en.y - en.r * 0.3);
+          ctx.lineTo(en.x + en.r, en.y - en.r * 0.7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Player Starfighter
+        if (running) {
+          ctx.save();
+          ctx.shadowColor = '#a855f7';
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.moveTo(ship.x, ship.y - 20);
+          ctx.lineTo(ship.x - 18, ship.y + 16);
+          ctx.lineTo(ship.x, ship.y + 8);
+          ctx.lineTo(ship.x + 18, ship.y + 16);
+          ctx.closePath();
+          ctx.fill();
+
+          // Thruster glow
+          ctx.fillStyle = '#00f3ff';
+          ctx.beginPath();
+          ctx.arc(ship.x, ship.y + 14, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Particles
+        for (const p of particles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life * 2);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+          ctx.restore();
+        }
+      }
+
+      function loop(now) {
+        if (!active) return;
+        rafId = requestAnimationFrame(loop);
+        const dt = Math.min((now - lastTime) / 1000, 0.04);
+        lastTime = now;
+        update(dt, now);
+        draw();
+      }
+
+      startBtn.addEventListener('click', startNewGame);
+
+      return {
+        start() {
+          active = true;
+          onResize();
+          updateHUD();
+          window.addEventListener('resize', onResize);
+          window.addEventListener('keydown', onKeyDown);
+          window.addEventListener('keyup', onKeyUp);
+          canvas.addEventListener('touchmove', onTouchMove, { passive: true });
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(loop);
+        },
+        stop() {
+          active = false;
+          running = false;
+          if (rafId) cancelAnimationFrame(rafId);
+          window.removeEventListener('resize', onResize);
+          window.removeEventListener('keydown', onKeyDown);
+          window.removeEventListener('keyup', onKeyUp);
+          canvas.removeEventListener('touchmove', onTouchMove);
+        }
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * 7. NAVIGATION SWITCHER (Clean Switch Between All 5 Games)
+     * ============================================================================
+     */
+    const GAME_REGISTRY = {
+      minicraft: {
+        title: 'MINICRAFT 3D',
+        badge: 'VOXEL SANDBOX',
+        viewId: 'view-minicraft',
+        controller: MiniCraftGame
+      },
+      snake: {
+        title: 'NEON SNAKE',
+        badge: 'CLASSIC ARCADE',
+        viewId: 'view-snake',
+        controller: SnakeGame
+      },
+      breaker: {
+        title: 'BRICK BREAKER',
+        badge: 'RETRO SYNTH',
+        viewId: 'view-breaker',
+        controller: BrickBreakerGame
+      },
+      puzzle2048: {
+        title: '2048 NEON',
+        badge: 'LOGIC PUZZLE',
+        viewId: 'view-puzzle2048',
+        controller: Puzzle2048Game
+      },
+      defender: {
+        title: 'SPACE DEFENDER',
+        badge: 'GALACTIC SHOOTER',
+        viewId: 'view-defender',
+        controller: SpaceDefenderGame
+      }
+    };
+
+    let currentGameKey = null;
+
+    function switchGame(gameKey) {
+      if (currentGameKey === gameKey || !GAME_REGISTRY[gameKey]) return;
+
+      // Stop previous game cleanly
+      if (currentGameKey && GAME_REGISTRY[currentGameKey]) {
+        GAME_REGISTRY[currentGameKey].controller.stop();
+      }
+
+      // Hide all game sections
+      document.querySelectorAll('.game-view').forEach(sec => sec.classList.add('hidden'));
+
+      // Update sidebar active state
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.game === gameKey);
+      });
+
+      // Activate new game
+      const entry = GAME_REGISTRY[gameKey];
+      document.getElementById(entry.viewId).classList.remove('hidden');
+      activeTitleEl.textContent = entry.title;
+      activeBadgeEl.textContent = entry.badge;
+
+      currentGameKey = gameKey;
+      entry.controller.start();
+    }
+
+    // Attach navigation listeners
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        SoundFX.click();
+        switchGame(btn.dataset.game);
+      });
+    });
+
+    // Boot default game on window load
+    window.addEventListener('load', () => {
+      switchGame('minicraft');
+    });
+  </script>
+</body>
+</html>
